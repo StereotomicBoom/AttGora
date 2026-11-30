@@ -391,6 +391,10 @@ footer {
 .note-sheet { width: min(560px, 100%); }
 .note-text { height: min(55vh, 420px); resize: none; font-size: 14px; line-height: 1.45; }
 .sheet-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.web-sheet { z-index: 30; }
+.web-menu { display: flex; flex-direction: column; gap: 8px; }
+.web-menu .btn { width: 100%; padding: 10px 14px; }
+.web-menu .btn.cancel { margin-top: 6px; font-weight: 600; }
 
 :root[data-platform="ios"] {
   -webkit-text-size-adjust: 100%;

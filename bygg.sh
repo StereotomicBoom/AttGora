@@ -33,6 +33,18 @@ if [ "${1:-}" = "iphone" ]; then
   exit 0
 fi
 
+if [ "${1:-}" = "webb" ]; then
+  echo "Bygger webbversionen och publicerar den…"
+  [ -d "$PROJECT/node_modules" ] || (cd "$PROJECT" && npm install --no-audit --no-fund)
+  (cd "$PROJECT" && npm run -s build)
+  [ -f "$BUILD/icon-square-1024.png" ] || { echo "Kör ./bygg.sh först så att ikonen ritas."; exit 1; }
+  for size in 180 192 512; do
+    sips -z $size $size "$BUILD/icon-square-1024.png" --out "$BUILD/web/icon-$size.png" >/dev/null
+  done
+  (cd "$PROJECT/cloudflare/webb" && npx wrangler deploy)
+  exit 0
+fi
+
 echo "Bygger appen (version $VERSION)…"
 command -v npm >/dev/null || { echo "Node.js saknas. Installera det från https://nodejs.org och kör igen."; exit 1; }
 [ -d "$PROJECT/node_modules" ] || (cd "$PROJECT" && npm install --no-audit --no-fund)

@@ -117,7 +117,7 @@ const Sync = (() => {
   }
 
   const busy = () => editingId != null || dragging || closeAlarm != null;
-  const deviceName = () => (platform === "ios" ? "iPhone" : "Mac");
+  const deviceName = () => (isWeb ? "Webb" : platform === "ios" ? "iPhone" : "Mac");
 
   function run(): Promise<void> {
     if (!state.key) return Promise.resolve();

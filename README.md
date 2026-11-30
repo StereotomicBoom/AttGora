@@ -27,6 +27,10 @@ The current state and pitfalls for whoever takes over are in [HANDOFF.md](HANDOF
 
 The iPhone app (`ios/`) shows the same page in a native shell. Differences from the Mac: long-press a task (without moving) for the menu; press, hold and drag to reorder; alarms are notifications (with "Snooza 5 min"); "Spara som…" opens the share sheet; light or dark follows the phone until you pick an appearance with the circle button. It is installed from TestFlight (App Store Connect → AttGöra → TestFlight).
 
+## Web (any phone)
+
+https://attgora.gustavlundstrom2.workers.dev runs the same page in a browser, for people without the Mac or iPhone app. Open it in Safari or Chrome and choose "Lägg till på hemskärmen" to get an app icon. Tasks are saved in that browser only; use Synk to share them with other devices. Like the iPhone app, long-press a task for the menu. Alarms ring only while the page is open; alarms missed by more than 10 minutes are cleared.
+
 ## Quick start
 
 | To … | Do this |
@@ -35,6 +39,7 @@ The iPhone app (`ios/`) shows the same page in a native shell. Differences from 
 | Check the TypeScript without building | `npm run typecheck` |
 | Redraw the icon | Edit `mac/make-icon.swift` and run `./bygg.sh` |
 | Share a new version | Bump `VERSION`, commit, then run `./bygg.sh release` (builds, pushes and publishes a GitHub Release with the zip) |
+| Publish the web version | `./bygg.sh webb` (needs the icon from a normal `./bygg.sh` run first) |
 | Upload the iPhone app to TestFlight | `./bygg.sh iphone` (build number is the current date and time) |
 | Uninstall | Double-click `Avinstallera AttGöra.command` (asks separately before deleting your tasks) |
 

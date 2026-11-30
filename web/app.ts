@@ -404,7 +404,7 @@ setInterval(() => { if (!editingId && !dragging && !closeAlarm) render(); }, 30_
   Sync.onStatus(paintSync);
   paintSync();
   if (platform === "mac") checkForUpdates(false);
-  if (platform === "ios") {
+  if (platform === "ios" && !isWeb) {
     clearPastAlarms();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) clearPastAlarms(); });
   }

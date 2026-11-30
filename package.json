@@ -2,7 +2,7 @@
   "name": "todo",
   "private": true,
   "scripts": {
-    "build": "rm -rf mac/build/web && tsc -p tsconfig.json && cp web/index.html web/app.css mac/build/web/",
+    "build": "rm -rf mac/build/web && tsc -p tsconfig.json && cp web/index.html web/app.css web/manifest.webmanifest mac/build/web/",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

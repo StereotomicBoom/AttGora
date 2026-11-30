@@ -27,6 +27,13 @@ Features: add (after the last starred task), edit (double-click the text), in pr
 - The iOS product name must stay ASCII (`AttGora.app`; the home-screen name "AttGöra" comes from `CFBundleDisplayName`). With "ö" in the bundle path, the TestFlight upload fails with "not signed using an Apple submission certificate". Automatic signing archives with the wildcard profile; the explicit App ID was created by the App Store export.
 - Alarms: the Mac rings only alarms less than 10 minutes late and silently clears older ones (they may come from the phone). The iPhone clears past alarms when it opens.
 
+## Web version (added 2026-11-30)
+
+- `web/webshell.ts` implements the `native` commands in the browser when `window.webkit` is missing (`isWeb` in `web/native.ts`): data in `localStorage` under `attgora.*`, menus and dialogs as HTML sheets, "Spara som…" through the share sheet or a download. It reports platform `ios` so the phone layout and long-press menu apply; sync names the device "Webb".
+- Alarms are checked by the page every 5 seconds and on return to the page (beep, vibration, a dialog with "Snooza 5 min"). Alarms more than 10 minutes late are cleared silently, so `clearPastAlarms` is skipped on the web.
+- Hosted as static assets on the Cloudflare Worker `attgora` (`cloudflare/webb/wrangler.jsonc`, serving `mac/build/web`). Deploy with `./bygg.sh webb`. The sync Worker already allows any origin.
+- Local test: `.claude/launch.json` serves `mac/build/web` on port 8765.
+
 ## Traps
 
 - Lists: every task has `list` (a list id; tasks without one belong to `default`, named "AttGöra", which has the same id on every device so the first lists merge). `lists.json` holds `{lists, current, note}`; `current` is per device and not synced. The filters Alla/Kvar/Klara were removed when lists came in. Sync merges lists like tasks (newest `modified` wins, ids in the shared `deleted` tombstones), and the note as a whole (newest wins).
