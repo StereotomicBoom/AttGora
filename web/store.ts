@@ -121,10 +121,10 @@ class Store {
     this.onLocalChange();
   }
 
-  private placed(items: TodoItem[], item: TodoItem) {
+  private placed(items: TodoItem[], item: TodoItem, afterStarred = !item.priority) {
     const rest = items.filter((i) => i.id !== item.id);
     let at = 0;
-    if (!item.priority) rest.forEach((i, n) => { if (!i.done && i.priority && this.listOf(i) === this.listOf(item)) at = n + 1; });
+    if (afterStarred) rest.forEach((i, n) => { if (!i.done && i.priority && this.listOf(i) === this.listOf(item)) at = n + 1; });
     rest.splice(at, 0, item);
     return rest;
   }
@@ -206,7 +206,7 @@ class Store {
       return updated;
     });
     const restarred = updated && !updated.done && !before!.priority !== !updated.priority;
-    this.set(restarred ? this.placed(next, updated!) : next);
+    this.set(restarred ? this.placed(next, updated!, true) : next);
   }
 
   move(visible: string[], from: number, to: number) {
