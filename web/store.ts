@@ -185,13 +185,17 @@ class Store {
   }
 
   update(id: string, change: Partial<TodoItem>) {
-    this.set(this.items.map((i) => {
+    const before = this.get(id);
+    let updated: TodoItem | undefined;
+    const next = this.items.map((i) => {
       if (i.id !== id) return i;
-      const updated = { ...i, ...change };
+      updated = { ...i, ...change };
       if (updated.alarm == null) delete updated.alarm;
       if (!updated.note) delete updated.note;
       return updated;
-    }));
+    });
+    const restarred = updated && !updated.done && !before!.priority !== !updated.priority;
+    this.set(restarred ? this.placed(next, updated!) : next);
   }
 
   move(visible: string[], from: number, to: number) {
