@@ -505,3 +505,4 @@ footer {
 .wheel-label.disabled { opacity: 0.35; }
 
 .row .star, .row .gear, .row .title-area { margin-left: 4px; }
+.wheel-hole { fill: none; stroke: var(--wheel-line); stroke-width: 1.5; pointer-events: none; }

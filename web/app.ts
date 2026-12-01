@@ -181,6 +181,8 @@ function openWheel(gear: HTMLElement, item: TodoItem) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  const pie = document.createElementNS(ns, "g");
+  svg.append(pie);
   wheel.append(svg);
   const close = () => { backdrop.remove(); document.removeEventListener("keydown", onKey, true); };
   const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
@@ -189,7 +191,7 @@ function openWheel(gear: HTMLElement, item: TodoItem) {
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", `M ${R} ${R} L ${point(from, R - 1)} A ${R - 1} ${R - 1} 0 0 1 ${point(to, R - 1)} Z`);
     path.setAttribute("class", "wheel-slice" + (on ? " on" : "") + (disabled ? " disabled" : ""));
-    svg.append(path);
+    pie.append(path);
     const a = (mid * Math.PI) / 180, dist = R * 0.55;
     const tag = el("div", "wheel-label" + (on ? " on" : "") + (disabled ? " disabled" : ""));
     tag.innerHTML = icon;
@@ -212,6 +214,24 @@ function openWheel(gear: HTMLElement, item: TodoItem) {
   const y = Math.min(Math.max(g.top + g.height / 2, half + 8), window.innerHeight - half - 8);
   wheel.style.left = `${x - half}px`;
   wheel.style.top = `${y - half}px`;
+  const unit = size / wheel.offsetWidth;
+  const hx = (g.left + g.width / 2 - (x - half)) * unit;
+  const hy = (g.top + g.height / 2 - (y - half)) * unit;
+  const hr = (g.height / 2 + 2) * unit;
+  const clip = document.createElementNS(ns, "clipPath");
+  clip.id = "wheel-hole";
+  const cut = document.createElementNS(ns, "path");
+  cut.setAttribute("clip-rule", "evenodd");
+  cut.setAttribute("d", `M0 0H${size}V${size}H0Z M${hx + hr} ${hy} a${hr} ${hr} 0 1 0 ${-2 * hr} 0 a${hr} ${hr} 0 1 0 ${2 * hr} 0Z`);
+  clip.append(cut);
+  svg.prepend(clip);
+  pie.setAttribute("clip-path", "url(#wheel-hole)");
+  const rim = document.createElementNS(ns, "circle");
+  rim.setAttribute("class", "wheel-hole");
+  rim.setAttribute("cx", `${hx}`);
+  rim.setAttribute("cy", `${hy}`);
+  rim.setAttribute("r", `${hr}`);
+  svg.append(rim);
   document.addEventListener("keydown", onKey, true);
 }
 
