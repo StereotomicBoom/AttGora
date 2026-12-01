@@ -85,7 +85,12 @@ function openNotePanel(heading: string, get: () => string, set: (text: string) =
     box.placeholder = "Skriv anteckningar här";
     box.spellcheck = false;
     box.addEventListener("input", () => { clearTimeout(timer); timer = window.setTimeout(save, 600); });
-    sheet.append(el("div", "sheet-heading", heading), box, panelButtons(["Klar", "default", close]));
+    const clear = el("button", "btn", "Rensa");
+    clear.addEventListener("click", () => { box.value = ""; save(); box.focus(); });
+    const buttons = panelButtons(["Ta bort", "", () => { box.value = ""; close(); }], ["Klar", "default", close]);
+    buttons.classList.add("three");
+    buttons.prepend(clear);
+    sheet.append(el("div", "sheet-heading", heading), box, buttons);
     requestAnimationFrame(() => box.focus());
   }, () => { save(); noteOpen = false; });
 }

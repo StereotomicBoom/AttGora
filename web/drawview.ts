@@ -149,8 +149,9 @@ function openDrawingPanel(heading: string, get: () => Stroke[], set: (strokes: S
 
     const clear = el("button", "btn", "Rensa");
     clear.addEventListener("click", () => change([]));
-    const buttons = panelButtons(["Klar", "default", close]);
-    buttons.prepend(clear, el("span", "spacer"));
+    const buttons = panelButtons(["Ta bort", "", () => { strokes = []; close(); }], ["Klar", "default", close]);
+    buttons.classList.add("three");
+    buttons.prepend(clear);
 
     onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo.click(); }
