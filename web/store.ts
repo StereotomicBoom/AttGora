@@ -112,16 +112,25 @@ class Store {
     this.onLocalChange();
   }
 
+  private placed(items: TodoItem[], item: TodoItem) {
+    const rest = items.filter((i) => i.id !== item.id);
+    let at = 0;
+    if (!item.priority) rest.forEach((i, n) => { if (!i.done && i.priority && this.listOf(i) === this.listOf(item)) at = n + 1; });
+    rest.splice(at, 0, item);
+    return rest;
+  }
+
   private arrange(next: TodoItem[]) {
     const wasDone = new Set(this.items.filter((i) => i.done).map((i) => i.id));
     const unticked = next.filter((i) => !i.done && wasDone.has(i.id));
-    const open = next.filter((i) => !i.done && !wasDone.has(i.id));
+    let open = next.filter((i) => !i.done && !wasDone.has(i.id));
+    for (const item of [...unticked].reverse()) open = this.placed(open, item);
     const done = next.filter((i) => i.done).map((i) => {
       if (i.alarm == null && !i.inProgress) return i;
       const { alarm, ...rest } = i;
       return { ...rest, inProgress: false };
     });
-    return [...unticked, ...open, ...done];
+    return [...open, ...done];
   }
 
   private set(next: TodoItem[]) {
@@ -172,11 +181,7 @@ class Store {
     const trimmed = title.trim();
     if (!trimmed) return;
     const item: TodoItem = { id: crypto.randomUUID().toUpperCase(), title: trimmed, done: false, created: nowRef(), priority: 0, inProgress: false, list: this.current };
-    let lastStarred = -1;
-    this.items.forEach((i, n) => { if (!i.done && i.priority && this.listOf(i) === this.current) lastStarred = n; });
-    const next = [...this.items];
-    next.splice(lastStarred + 1, 0, item);
-    this.set(next);
+    this.set(this.placed(this.items, item));
   }
 
   update(id: string, change: Partial<TodoItem>) {
@@ -199,7 +204,7 @@ class Store {
 
   moveToTop(id: string) {
     const item = this.get(id);
-    if (item) this.set([item, ...this.items.filter((i) => i.id !== id)]);
+    if (item) this.set(this.placed(this.items, item));
   }
 
   delete(id: string) {
