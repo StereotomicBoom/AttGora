@@ -18,6 +18,9 @@ const icons = {
   plus: '<svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   lists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5.4" y="5" width="13.1" height="15" transform="rotate(-8 12 5.25)" style="fill: var(--btn)"/><path d="M5.4 5H18.5V17L15.5 20H5.4Z" transform="rotate(3 12 5.25)" style="fill: var(--btn)"/><path d="M18.5 17H15.5V20Z" transform="rotate(3 12 5.25)" fill="currentColor"/><circle cx="12" cy="5.25" r="2.2" fill="currentColor" stroke="none"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-4.2L16.2 4.6a2.1 2.1 0 0 1 3 3L8.5 18.4z"/><path d="M14.4 6.4l3 3"/></svg>',
+  brush: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 3.8c-1.9.9-6.6 5.3-8.5 7.7l1.8 1.8c2.4-1.9 6.8-6.6 7.7-8.5a.8.8 0 0 0-1-1z"/><path d="M10.4 12.9c-1.9 0-3.4 1.2-3.7 3.1-.2 1.5-.9 2.5-2.3 3 2.8 1.2 6.9.6 7.8-2.4.4-1.4-.3-2.7-1.8-3.7z"/></svg>',
+  eraser: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 19.5 3.9 14.8a1.6 1.6 0 0 1 0-2.3L12.5 3.9a1.6 1.6 0 0 1 2.3 0l5.3 5.3a1.6 1.6 0 0 1 0 2.3l-8 8z"/><path d="M8.2 8.2l7.6 7.6M8.6 19.5H20"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5 4.5 9l4 4"/><path d="M4.5 9h9.5a5.5 5.5 0 0 1 0 11h-3.5"/></svg>',
   theme: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>',
   cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/></svg>',
 };
@@ -43,6 +46,7 @@ const themeButton = $<HTMLButtonElement>("theme");
 const newListButton = $<HTMLButtonElement>("new-list");
 const listsButton = $<HTMLButtonElement>("lists");
 const noteButton = $<HTMLButtonElement>("note");
+const drawingButton = $<HTMLButtonElement>("drawing");
 const listName = $<HTMLButtonElement>("list-name");
 
 function visibleIds() {
@@ -87,6 +91,7 @@ function render() {
   clearDone.disabled = !store.visible.some((i) => i.done);
   listName.textContent = store.currentList.name;
   noteButton.classList.toggle("on", !!store.note.text.trim());
+  drawingButton.classList.toggle("on", store.drawing.strokes.length > 0);
   addButton.disabled = !newInput.value.trim();
   smaller.disabled = scale <= 0.7;
   bigger.disabled = scale >= 2.0;
@@ -135,6 +140,13 @@ function renderRow(item: TodoItem, number: number) {
   pen.title = item.note ? "Anteckning: " + item.note.slice(0, 80) : "Lägg till anteckning";
   pen.addEventListener("click", () => openTaskNote(item.id));
 
+  const brush = el("button", "task-note task-drawing");
+  brush.classList.toggle("on", !!item.drawing?.length);
+  brush.innerHTML = icons.brush;
+  brush.setAttribute("aria-label", "Ritning");
+  brush.title = item.drawing?.length ? "Visa ritning" : "Rita";
+  brush.addEventListener("click", () => openTaskDrawing(item.id));
+
   const area = el("div", "title-area");
   area.title = "Dubbelklicka: flytta överst";
   if (editingId === item.id) {
@@ -167,7 +179,7 @@ function renderRow(item: TodoItem, number: number) {
 
   row.addEventListener("pointerdown", (e) => startPress(e, wrap, item));
 
-  row.append(num, check, star, alarm, pen, area);
+  row.append(num, check, star, alarm, pen, brush, area);
   wrap.append(row, el("div", "rule"));
   return wrap;
 }
@@ -340,6 +352,7 @@ window.todo = {
   openSync,
   newList: () => store.addList(),
   openNote,
+  openDrawing,
   setAlarm: (id, alarm) => {
     closeAlarm?.();
     store.update(id, { alarm: alarm ?? undefined });
@@ -373,10 +386,12 @@ paintTheme();
 newListButton.innerHTML = icons.plus;
 listsButton.innerHTML = icons.lists;
 noteButton.innerHTML = icons.pencil;
+drawingButton.innerHTML = icons.brush;
 newListButton.addEventListener("click", () => { store.addList(); if (platform === "mac") newInput.focus(); });
 listsButton.addEventListener("click", openListMenu);
 listName.addEventListener("click", openListMenu);
 noteButton.addEventListener("click", openNote);
+drawingButton.addEventListener("click", openDrawing);
 smaller.innerHTML = icons.minus;
 bigger.innerHTML = icons.plus;
 syncButton.innerHTML = icons.cloud;

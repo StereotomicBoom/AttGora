@@ -9,6 +9,7 @@ interface Window {
     openSync(): void;
     newList(): void;
     openNote(): void;
+    openDrawing(): void;
   };
 }
 
@@ -23,6 +24,7 @@ interface TodoItem {
   modified?: number;
   list?: string;
   note?: string;
+  drawing?: Stroke[];
 }
 
 interface TodoList {
@@ -34,6 +36,17 @@ interface TodoList {
 
 interface Note {
   text: string;
+  modified: number;
+}
+
+interface Stroke {
+  c: string;
+  w: number;
+  p: number[];
+}
+
+interface Drawing {
+  strokes: Stroke[];
   modified: number;
 }
 

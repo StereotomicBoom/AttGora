@@ -13,6 +13,7 @@ class Store {
   lists: TodoList[] = [];
   current = DEFAULT_LIST;
   note: Note = { text: "", modified: 0 };
+  drawing: Drawing = { strokes: [], modified: 0 };
   onChange: () => void = () => {};
   onLocalChange: () => void = () => {};
 
@@ -30,6 +31,7 @@ class Store {
         ...(typeof r.modified === "number" ? { modified: r.modified } : {}),
         list: r.list ?? DEFAULT_LIST,
         ...(typeof r.note === "string" && r.note ? { note: r.note } : {}),
+        ...(Array.isArray(r.drawing) && r.drawing.length ? { drawing: r.drawing } : {}),
       }));
       this.items = [...items.filter((i) => !i.done), ...items.filter((i) => i.done)];
     } catch {
@@ -40,6 +42,7 @@ class Store {
       this.lists = Array.isArray(meta.lists) ? meta.lists : [];
       this.current = meta.current ?? DEFAULT_LIST;
       if (meta.note) this.note = meta.note;
+      if (meta.drawing) this.drawing = meta.drawing;
     } catch {}
     this.ensureLists();
   }
@@ -51,7 +54,7 @@ class Store {
   }
 
   private saveMeta() {
-    native("saveLists", { json: JSON.stringify({ lists: this.lists, current: this.current, note: this.note }) });
+    native("saveLists", { json: JSON.stringify({ lists: this.lists, current: this.current, note: this.note, drawing: this.drawing }) });
   }
 
   listOf(item: TodoItem) {
@@ -112,6 +115,12 @@ class Store {
     this.onLocalChange();
   }
 
+  setDrawing(strokes: Stroke[]) {
+    this.drawing = { strokes, modified: nowRef() };
+    this.saveMeta();
+    this.onLocalChange();
+  }
+
   private placed(items: TodoItem[], item: TodoItem) {
     const rest = items.filter((i) => i.id !== item.id);
     let at = 0;
@@ -143,12 +152,13 @@ class Store {
     this.onLocalChange();
   }
 
-  replace(items: TodoItem[], deleted: Record<string, number>, orderModified: number, lists: TodoList[], note: Note) {
+  replace(items: TodoItem[], deleted: Record<string, number>, orderModified: number, lists: TodoList[], note: Note, drawing: Drawing) {
     this.items = this.arrange(items);
     this.deleted = deleted;
     this.orderModified = orderModified;
     this.lists = lists;
     this.note = note;
+    this.drawing = drawing;
     this.ensureLists();
     this.saveMeta();
     native("save", { json: JSON.stringify(this.items) });
@@ -192,6 +202,7 @@ class Store {
       updated = { ...i, ...change };
       if (updated.alarm == null) delete updated.alarm;
       if (!updated.note) delete updated.note;
+      if (!updated.drawing?.length) delete updated.drawing;
       return updated;
     });
     const restarred = updated && !updated.done && !before!.priority !== !updated.priority;
