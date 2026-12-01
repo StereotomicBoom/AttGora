@@ -8,6 +8,7 @@ let suppressClickUntil = 0;
 let platform: "mac" | "ios" = "mac";
 
 const icons = {
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   check: '<svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star: (filled: boolean) =>
     `<svg viewBox="0 0 24 24"><path d="M12 2.9l2.75 5.82 6.38.78-4.7 4.38 1.2 6.32L12 17.08l-5.63 3.12 1.2-6.32-4.7-4.38 6.38-.78z" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`,
@@ -118,34 +119,14 @@ function renderRow(item: TodoItem, number: number) {
   star.title = `Prioritet: ${item.priority ? "Medel" : "Ingen"} (klicka för att ändra)`;
   star.addEventListener("click", () => store.update(item.id, { priority: item.priority ? 0 : STARRED }));
 
-  const alarm = el("button", "alarm");
+  const gear = el("button", "alarm gear");
   const active = activeAlarm(item);
-  alarm.classList.toggle("on", active != null);
-  alarm.innerHTML = icons.stopwatch;
-  if (active != null) alarm.append(el("span", "alarm-time", alarmLabel(active)));
-  alarm.disabled = item.done;
-  alarm.setAttribute("aria-label", "Alarm");
-  alarm.title = active != null
-    ? "Alarm: " + new Date(fromRef(active)).toLocaleString("sv-SE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    : "Sätt alarm";
-  alarm.addEventListener("click", () => {
-    if (lastAlarmClose.id === item.id && Date.now() - lastAlarmClose.at < 400) return;
-    openAlarm(alarm, item.id);
-  });
-
-  const pen = el("button", "task-note");
-  pen.classList.toggle("on", !!item.note);
-  pen.innerHTML = icons.pencil;
-  pen.setAttribute("aria-label", "Anteckning");
-  pen.title = item.note ? "Anteckning: " + item.note.slice(0, 80) : "Lägg till anteckning";
-  pen.addEventListener("click", () => openTaskNote(item.id));
-
-  const brush = el("button", "task-note task-drawing");
-  brush.classList.toggle("on", !!item.drawing?.length);
-  brush.innerHTML = icons.brush;
-  brush.setAttribute("aria-label", "Ritning");
-  brush.title = item.drawing?.length ? "Visa ritning" : "Rita";
-  brush.addEventListener("click", () => openTaskDrawing(item.id));
+  gear.classList.toggle("on", active != null || !!item.note || !!item.drawing?.length);
+  gear.innerHTML = icons.gear;
+  if (active != null) gear.append(el("span", "alarm-time", alarmLabel(active)));
+  gear.setAttribute("aria-label", "Tid, anteckning och ritning");
+  gear.title = "Tid, anteckning och ritning";
+  gear.addEventListener("click", () => openWheel(gear, item));
 
   const area = el("div", "title-area");
   area.title = "Dubbelklicka: flytta överst";
@@ -179,9 +160,59 @@ function renderRow(item: TodoItem, number: number) {
 
   row.addEventListener("pointerdown", (e) => startPress(e, wrap, item));
 
-  row.append(num, check, star, alarm, pen, brush, area);
+  row.append(num, check, star, gear, area);
   wrap.append(row, el("div", "rule"));
   return wrap;
+}
+
+function openWheel(gear: HTMLElement, item: TodoItem) {
+  const R = 160, size = R * 2;
+  const point = (deg: number, rad: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${R + rad * Math.cos(a)} ${R + rad * Math.sin(a)}`;
+  };
+  const slices: [string, string, boolean, boolean, () => void][] = [
+    ["Tid", icons.stopwatch, activeAlarm(item) != null, item.done, () => openAlarm(gear, item.id)],
+    ["Anteckning", icons.pencil, !!item.note, false, () => openTaskNote(item.id)],
+    ["Ritning", icons.brush, !!item.drawing?.length, false, () => openTaskDrawing(item.id)],
+  ];
+  const backdrop = el("div", "wheel-backdrop");
+  const wheel = el("div", "wheel");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  wheel.append(svg);
+  const close = () => { backdrop.remove(); document.removeEventListener("keydown", onKey, true); };
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  slices.forEach(([label, icon, on, disabled, open], n) => {
+    const from = -150 + n * 120, to = from + 120, mid = from + 60;
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", `M ${R} ${R} L ${point(from, R - 1)} A ${R - 1} ${R - 1} 0 0 1 ${point(to, R - 1)} Z`);
+    path.setAttribute("class", "wheel-slice" + (on ? " on" : "") + (disabled ? " disabled" : ""));
+    svg.append(path);
+    const a = (mid * Math.PI) / 180, dist = R * 0.55;
+    const tag = el("div", "wheel-label" + (on ? " on" : "") + (disabled ? " disabled" : ""));
+    tag.innerHTML = icon;
+    tag.append(el("span", "", label));
+    tag.style.left = `${((R + dist * Math.cos(a)) / size) * 100}%`;
+    tag.style.top = `${((R + dist * Math.sin(a)) / size) * 100}%`;
+    wheel.append(tag);
+    if (disabled) return;
+    path.addEventListener("mouseenter", () => { path.classList.add("hot"); tag.classList.add("hot"); });
+    path.addEventListener("mouseleave", () => { path.classList.remove("hot"); tag.classList.remove("hot"); });
+    path.addEventListener("click", (e) => { e.stopPropagation(); close(); open(); });
+  });
+  backdrop.addEventListener("pointerdown", (e) => e.stopPropagation());
+  backdrop.addEventListener("click", close);
+  backdrop.append(wheel);
+  document.body.append(backdrop);
+  const half = wheel.offsetWidth / 2;
+  const g = gear.getBoundingClientRect();
+  const x = Math.min(Math.max(g.left + g.width / 2, half + 8), window.innerWidth - half - 8);
+  const y = Math.min(Math.max(g.top + g.height / 2, half + 8), window.innerHeight - half - 8);
+  wheel.style.left = `${x - half}px`;
+  wheel.style.top = `${y - half}px`;
+  document.addEventListener("keydown", onKey, true);
 }
 
 async function openRowMenu(item: TodoItem) {

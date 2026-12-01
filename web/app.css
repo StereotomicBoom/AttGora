@@ -391,6 +391,9 @@ footer {
 .note-sheet { width: min(560px, 100%); }
 .note-text { height: min(55vh, 420px); resize: none; font-size: 14px; line-height: 1.45; }
 .sheet-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.sheet-buttons.three { display: grid; grid-template-columns: 1fr auto 1fr; }
+.sheet-buttons.three > :first-child { justify-self: start; }
+.sheet-buttons.three > :last-child { justify-self: end; }
 .draw-sheet { width: min(720px, 100%); }
 .draw-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .draw-tools .spacer, .draw-sheet .sheet-buttons .spacer { flex: 1; }
@@ -453,3 +456,52 @@ footer {
 :root[data-platform="ios"] #clear-done { height: 34px; }
 :root[data-platform="ios"] .sheet { font-size: 15px; }
 :root[data-platform="ios"] .sheet-field { font-size: 17px; padding: 10px; }
+
+.gear svg { width: calc(17px * var(--s)); height: calc(17px * var(--s)); }
+.wheel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.35);
+  --wheel-bg: #fff;
+  --wheel-fg: #111;
+  --wheel-line: #3a3a3a;
+}
+:root[data-theme="dark"] .wheel-backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  --wheel-bg: #1c1c1c;
+  --wheel-fg: #f2f2f2;
+  --wheel-line: #d0d0d0;
+}
+.wheel {
+  position: absolute;
+  width: min(320px, 90vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  animation: wheel-in 0.14s ease-out;
+}
+@keyframes wheel-in { from { transform: scale(0.6); opacity: 0; } }
+.wheel svg { width: 100%; height: 100%; display: block; }
+.wheel-slice { fill: var(--wheel-bg); stroke: var(--wheel-line); stroke-width: 1.5; stroke-linejoin: round; cursor: pointer; }
+.wheel-slice.on { stroke: var(--accent); stroke-width: 3; }
+.wheel-slice.hot { fill: var(--accent); }
+.wheel-slice.disabled { cursor: default; }
+.wheel-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--wheel-fg);
+  pointer-events: none;
+}
+.wheel-label svg { width: 40px; height: 40px; color: var(--wheel-fg); }
+.wheel-label.on svg { color: var(--accent); }
+.wheel-label.hot, .wheel-label.hot svg { color: #fff; }
+.wheel-label.disabled { opacity: 0.35; }
+
+.row .star, .row .gear, .row .title-area { margin-left: 4px; }

@@ -12,6 +12,22 @@ BUNDLE_ID="se.gustavlundstrom.todo"
 APP="$DEST/$NAME.app"
 VERSION="$(tr -d '[:space:]' < "$PROJECT/VERSION")"
 SHARE="$DEST/$NAME för Mac"
+TEST=""
+ENV_PLIST=""
+if [ "${1:-}" = "test" ]; then
+  TEST=1
+  NAME="AttGöra Test"
+  BUNDLE_ID="$BUNDLE_ID.test"
+  APP="$DEST/$NAME.app"
+  TEST_DATA="$HOME/Library/Application Support/Todo-test"
+  if [ ! -d "$TEST_DATA" ]; then
+    mkdir -p "$TEST_DATA"
+    for f in todos.json lists.json; do
+      [ -f "$HOME/Library/Application Support/Todo/$f" ] && cp "$HOME/Library/Application Support/Todo/$f" "$TEST_DATA/"
+    done
+  fi
+  ENV_PLIST="<key>LSEnvironment</key><dict><key>TODO_DATA_DIR</key><string>$TEST_DATA</string></dict>"
+fi
 mkdir -p "$BUILD"
 
 if [ "${1:-}" = "release" ]; then
@@ -94,10 +110,21 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
+  $ENV_PLIST
 </dict>
 </plist>
 PLIST
 codesign --force --deep --sign - "$STAGE" >/dev/null 2>&1
+
+if [ -n "$TEST" ]; then
+  osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
+  sleep 1
+  rm -rf "$APP"
+  cp -R "$STAGE" "$APP"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1 || true
+  echo "Klart: $APP (egen data i $TEST_DATA)"
+  exit 0
+fi
 
 if pgrep -x "$EXEC" >/dev/null || pgrep -x "$OLD_NAME" >/dev/null; then
   osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || pkill -x "$EXEC" || pkill -x "$OLD_NAME" || true
