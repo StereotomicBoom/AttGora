@@ -8,6 +8,7 @@ const withoutModified = (i: TodoItem) => { const { modified, ...rest } = i; retu
 
 class Store {
   items: TodoItem[] = [];
+  private starredFrom = new Map<string, { at: number; index: number }>();
   deleted: Record<string, number> = {};
   orderModified = 0;
   lists: TodoList[] = [];
@@ -206,7 +207,17 @@ class Store {
       return updated;
     });
     const restarred = updated && !updated.done && !before!.priority !== !updated.priority;
-    this.set(restarred ? this.placed(next, updated!, true) : next);
+    if (!restarred) return this.set(next);
+    const from = this.starredFrom.get(id);
+    this.starredFrom.delete(id);
+    if (updated!.priority) {
+      this.starredFrom.set(id, { at: Date.now(), index: this.items.indexOf(before!) });
+    } else if (from && Date.now() - from.at < 60_000) {
+      const rest = next.filter((i) => i.id !== id);
+      rest.splice(Math.min(from.index, rest.length), 0, updated!);
+      return this.set(rest);
+    }
+    this.set(this.placed(next, updated!, true));
   }
 
   move(visible: string[], from: number, to: number) {
