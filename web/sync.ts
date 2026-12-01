@@ -83,10 +83,18 @@ const Sync = (() => {
     const order = base.map((i) => i.id).filter((id) => items.has(id));
     rest.forEach((item, n) => {
       if (!items.has(item.id) || order.includes(item.id)) return;
-      let at = 0;
+      let at = -1;
       for (let k = n - 1; k >= 0; k--) {
         const before = order.indexOf(rest[k].id);
         if (before >= 0) { at = before + 1; break; }
+      }
+      if (at < 0) {
+        const added = items.get(item.id)!;
+        at = 0;
+        if (!added.priority) order.forEach((id, k) => {
+          const o = items.get(id)!;
+          if (!o.done && o.priority && store.listOf(o) === store.listOf(added)) at = k + 1;
+        });
       }
       order.splice(at, 0, item.id);
     });
