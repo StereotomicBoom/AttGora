@@ -414,6 +414,13 @@ newInput.addEventListener("input", () => { addButton.disabled = !newInput.value.
 newInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); add(); }
 });
+let lastTouch = 0;
+document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+newInput.addEventListener("blur", () => {
+  if (!matchMedia("(pointer: coarse)").matches || !document.hasFocus()) return;
+  if (Date.now() - lastTouch < 500 || !newInput.value.trim()) return;
+  add();
+});
 window.addEventListener("resize", fitNewInput);
 addButton.addEventListener("click", add);
 smaller.addEventListener("click", () => setScale(scale - 0.1));
