@@ -5,6 +5,7 @@ async function openListMenu() {
       ...store.lists.map((l) => ({ id: "list:" + l.id, title: `${l.name} (${store.remainingIn(l.id)})`, checked: l.id === current.id })),
       { separator: true },
       { id: "new", title: "Ny lista" },
+      { id: "open-shared", title: "Öppna delad uppgift…" },
       { id: "rename", title: `Byt namn på ”${current.name}”…` },
       ...(store.lists.length > 1 ? [{ id: "delete", title: `Ta bort ”${current.name}”…` }] : []),
     ] satisfies MenuEntry[],
@@ -12,6 +13,7 @@ async function openListMenu() {
   if (!picked) return;
   if (picked.startsWith("list:")) store.selectList(picked.slice(5));
   else if (picked === "new") store.addList();
+  else if (picked === "open-shared") openSharedPrompt();
   else if (picked === "rename") renameList(current);
   else if (picked === "delete") deleteList(current);
 }

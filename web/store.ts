@@ -6,6 +6,15 @@ const DEFAULT_LIST = "default";
 
 const withoutModified = (i: TodoItem) => { const { modified, ...rest } = i; return JSON.stringify(rest); };
 
+const sharedPart = (i: TodoItem) => JSON.stringify([i.title, i.done, i.inProgress, i.note ?? "", i.drawing ?? []]);
+
+const sharedOf = (i: TodoItem): SharedItem => ({
+  id: i.id, title: i.title, done: i.done, inProgress: i.inProgress,
+  ...(i.note ? { note: i.note } : {}),
+  ...(i.drawing?.length ? { drawing: i.drawing } : {}),
+  modified: i.sharedModified ?? 0,
+});
+
 class Store {
   items: TodoItem[] = [];
   private starredFrom = new Map<string, { at: number; index: number }>();
@@ -33,6 +42,8 @@ class Store {
         list: r.list ?? DEFAULT_LIST,
         ...(typeof r.note === "string" && r.note ? { note: r.note } : {}),
         ...(Array.isArray(r.drawing) && r.drawing.length ? { drawing: r.drawing } : {}),
+        ...(typeof r.share === "string" && r.share ? { share: r.share } : {}),
+        ...(typeof r.sharedModified === "number" ? { sharedModified: r.sharedModified } : {}),
       }));
       this.items = [...items.filter((i) => !i.done), ...items.filter((i) => i.done)];
     } catch {
@@ -168,9 +179,14 @@ class Store {
 
   private stamp(prev: TodoItem[], next: TodoItem[]) {
     const now = nowRef();
-    const before = new Map(prev.map((i) => [i.id, withoutModified(i)]));
+    const before = new Map(prev.map((i) => [i.id, i]));
     for (let n = 0; n < next.length; n++) {
-      if (before.get(next[n].id) !== withoutModified(next[n])) next[n] = { ...next[n], modified: now };
+      const old = before.get(next[n].id);
+      if (old && withoutModified(old) === withoutModified(next[n])) continue;
+      const changed = { ...next[n], modified: now };
+      const sharedChanged = !old || sharedPart(old) !== sharedPart(changed);
+      if (changed.share && sharedChanged && changed.sharedModified === old?.sharedModified) changed.sharedModified = now;
+      next[n] = changed;
     }
     const nextIds = new Set(next.map((i) => i.id));
     for (const i of prev) if (!nextIds.has(i.id)) this.deleted[i.id] = now;
@@ -235,6 +251,39 @@ class Store {
 
   delete(id: string) {
     this.set(this.items.filter((i) => i.id !== id));
+  }
+
+  startSharing(id: string, key: string) {
+    this.update(id, { share: key, sharedModified: nowRef() });
+  }
+
+  applyShared(remote: SharedItem) {
+    const local = this.get(remote.id);
+    if (!local) return;
+    const { note, drawing, ...rest } = local;
+    const merged: TodoItem = {
+      ...rest, title: remote.title, done: remote.done, inProgress: remote.inProgress, sharedModified: remote.modified,
+      ...(remote.note ? { note: remote.note } : {}),
+      ...(remote.drawing?.length ? { drawing: remote.drawing } : {}),
+    };
+    this.set(this.items.map((i) => (i.id === remote.id ? merged : i)));
+  }
+
+  addShared(remote: SharedItem, key: string, list: string) {
+    if (this.get(remote.id)) {
+      this.update(remote.id, { share: key });
+      this.selectList(this.listOf(this.get(remote.id)!));
+      return;
+    }
+    const item: TodoItem = {
+      id: remote.id, title: remote.title, done: remote.done, inProgress: remote.inProgress,
+      created: nowRef(), priority: 0, list, share: key, sharedModified: remote.modified,
+      ...(remote.note ? { note: remote.note } : {}),
+      ...(remote.drawing?.length ? { drawing: remote.drawing } : {}),
+    };
+    this.current = list;
+    this.saveMeta();
+    this.set(this.placed(this.items, item));
   }
 
   clearCompleted() {

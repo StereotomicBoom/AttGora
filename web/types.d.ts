@@ -25,6 +25,18 @@ interface TodoItem {
   list?: string;
   note?: string;
   drawing?: Stroke[];
+  share?: string;
+  sharedModified?: number;
+}
+
+interface SharedItem {
+  id: string;
+  title: string;
+  done: boolean;
+  inProgress: boolean;
+  note?: string;
+  drawing?: Stroke[];
+  modified: number;
 }
 
 interface TodoList {

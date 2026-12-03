@@ -8,6 +8,7 @@ let suppressClickUntil = 0;
 let platform: "mac" | "ios" = "mac";
 
 const icons = {
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   check: '<svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   star: (filled: boolean) =>
@@ -99,6 +100,7 @@ function render() {
 function renderRow(item: TodoItem, number: number) {
   const wrap = el("div", "item");
   wrap.dataset.id = item.id;
+  wrap.classList.toggle("selected", !!selecting?.has(item.id));
   const row = el("div", "row");
   row.classList.toggle("done", item.done);
   row.classList.toggle("in-progress", item.inProgress);
@@ -134,12 +136,19 @@ function renderRow(item: TodoItem, number: number) {
     const text = el("span", "title-text", item.title);
     text.title = item.done ? "" : "Klicka: pågår av/på · Håll in och dra: flytta · Dubbelklicka: ändra text";
     area.append(text);
+    if (item.share) {
+      const mark = el("span", "shared-mark");
+      mark.innerHTML = icons.link;
+      mark.title = "Delad";
+      area.append(mark);
+    }
   }
 
   for (const target of [num, area]) {
     let timer = 0;
     target.addEventListener("click", (e) => {
       if (editingId === item.id || Date.now() < suppressClickUntil) return;
+      if (selecting) return;
       clearTimeout(timer);
       if (e.detail === 1 && !item.done) timer = window.setTimeout(() => store.update(item.id, { inProgress: !item.inProgress }), 280);
     });
@@ -240,12 +249,13 @@ async function openRowMenu(item: TodoItem) {
         { id: "p0", title: "Ingen", checked: !item.priority },
         { id: "p2", title: "Medel", checked: !!item.priority },
       ] },
+      { id: "share", title: item.share ? "Delningslänk…" : "Dela…" },
       { id: "save", title: "Spara som…" },
-      { separator: true },
-      { id: "delete", title: "Ta bort" },
+      ...(platform === "ios" ? [] : [{ separator: true }, { id: "delete", title: "Ta bort" }]),
     ] satisfies MenuEntry[],
   });
-  if (picked === "save") saveAsText(item);
+  if (picked === "share") shareTask(item.id);
+  else if (picked === "save") saveAsText(item);
   else if (picked === "p0") store.update(item.id, { priority: 0 });
   else if (picked === "p2") store.update(item.id, { priority: STARRED });
   else if (picked === "delete") store.delete(item.id);
@@ -282,6 +292,14 @@ function startEditing(id: string) {
 function startPress(e: PointerEvent, wrap: HTMLDivElement, item: TodoItem) {
   if (e.button !== 0 || editingId || (e.target as HTMLElement).closest("button, textarea")) return;
   const startY = e.clientY, startX = e.clientX;
+  if (selecting) {
+    window.addEventListener("pointerup", (u) => {
+      if (Math.hypot(u.clientX - startX, u.clientY - startY) > 10) return;
+      suppressClickUntil = Date.now() + 400;
+      toggleSelected(item.id);
+    }, { once: true });
+    return;
+  }
   const cancel = () => {
     clearTimeout(timer);
     window.removeEventListener("pointermove", early);
@@ -292,7 +310,7 @@ function startPress(e: PointerEvent, wrap: HTMLDivElement, item: TodoItem) {
     const dx = m.clientX - startX, dy = m.clientY - startY;
     if (Math.hypot(dx, dy) <= 6) return;
     cancel();
-    if (platform === "ios" && dx < 0 && Math.abs(dx) > Math.abs(dy)) beginSwipe(wrap, startX, item);
+    if (platform === "ios" && Math.abs(dx) > Math.abs(dy)) beginSwipe(wrap, startX, item, dx < 0 ? -1 : 1);
   };
   const timer = window.setTimeout(() => { cancel(); beginDrag(wrap, startY, item); }, 350);
   window.addEventListener("pointermove", early);
@@ -300,13 +318,13 @@ function startPress(e: PointerEvent, wrap: HTMLDivElement, item: TodoItem) {
   window.addEventListener("pointercancel", cancel);
 }
 
-function beginSwipe(wrap: HTMLDivElement, startX: number, item: TodoItem) {
+function beginSwipe(wrap: HTMLDivElement, startX: number, item: TodoItem, dir: -1 | 1) {
   const row = wrap.querySelector<HTMLDivElement>(".row")!;
   const width = wrap.getBoundingClientRect().width;
   let dx = 0;
-  wrap.classList.add("swiping");
+  wrap.classList.add("swiping", dir < 0 ? "swipe-delete" : "swipe-share");
   const move = (m: PointerEvent) => {
-    dx = Math.min(0, m.clientX - startX);
+    dx = dir < 0 ? Math.min(0, m.clientX - startX) : Math.min(width * 0.4, Math.max(0, m.clientX - startX));
     row.style.transform = `translateX(${dx}px)`;
   };
   const up = (e: PointerEvent) => {
@@ -315,13 +333,17 @@ function beginSwipe(wrap: HTMLDivElement, startX: number, item: TodoItem) {
     window.removeEventListener("pointercancel", up);
     suppressClickUntil = Date.now() + 300;
     row.style.transition = "transform 0.15s ease-out";
-    if (e.type === "pointerup" && -dx > width / 2) {
+    if (e.type === "pointerup" && dir < 0 && -dx > width / 2) {
       row.style.transform = `translateX(${-width}px)`;
       setTimeout(() => store.delete(item.id), 150);
       return;
     }
     row.style.transform = "";
-    setTimeout(() => { wrap.classList.remove("swiping"); row.style.transition = ""; }, 150);
+    setTimeout(() => {
+      wrap.classList.remove("swiping", "swipe-delete", "swipe-share");
+      row.style.transition = "";
+      if (e.type === "pointerup" && dir > 0 && dx > width / 4) startSelecting(item.id);
+    }, 150);
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
@@ -506,6 +528,10 @@ setInterval(() => { if (!editingId && !dragging && !closeAlarm) render(); }, 30_
   await Sync.load();
   Sync.onStatus(paintSync);
   paintSync();
+  if (isWeb) {
+    receiveSharedFromAddress();
+    window.addEventListener("hashchange", receiveSharedFromAddress);
+  }
   if (platform === "mac") checkForUpdates(false);
   if (platform === "ios" && !isWeb) {
     clearPastAlarms();

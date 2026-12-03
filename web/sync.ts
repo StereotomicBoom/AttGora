@@ -38,6 +38,7 @@ const Sync = (() => {
 
   const persist = () => native("saveSync", { json: JSON.stringify({ ...state, deleted: store.deleted, orderModified: store.orderModified }) });
   const setStatus = (s: SyncStatus, error = "") => { status = s; lastError = error; listeners.forEach((f) => f()); };
+  const randomKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => KEY_ALPHABET[b % KEY_ALPHABET.length]).join("");
   const normalize = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, "");
 
   async function request(path: string, key: string, opts: { method?: string; body?: unknown } = {}) {
@@ -127,17 +128,57 @@ const Sync = (() => {
     persist();
   }
 
+  const pushedShares = new Map<string, string>();
+
+  async function newestShared(key: string, except = "") {
+    const rows: { data: string }[] = await request(`/snapshots?except=${except}`, key);
+    let best: SharedItem | null = null;
+    for (const row of rows) {
+      try {
+        const s = JSON.parse(row.data).item as SharedItem;
+        if (s?.id && (!best || s.modified > best.modified)) best = s;
+      } catch {}
+    }
+    return best;
+  }
+
+  async function syncShare(id: string, key: string) {
+    const remote = await newestShared(key, state.device);
+    const local = store.get(id);
+    if (!local || local.share !== key) return;
+    if (remote?.id === id && remote.modified > (local.sharedModified ?? 0)) {
+      if (busy()) { schedule(3000); return; }
+      store.applyShared(remote);
+    }
+    const mine = store.get(id);
+    if (!mine) return;
+    const data = JSON.stringify({ v: 1, item: sharedOf(mine) });
+    if (pushedShares.get(key) === data) return;
+    await request(`/snapshots/${state.device}`, key, { method: "PUT", body: { name: deviceName(), data } });
+    pushedShares.set(key, data);
+  }
+
+  async function syncShares() {
+    for (const item of store.items.filter((i) => i.share)) {
+      try { await syncShare(item.id, item.share!); } catch {}
+    }
+  }
+
   const busy = () => editingId != null || dragging || closeAlarm != null;
   const deviceName = () => (isWeb ? "Webb" : platform === "ios" ? "iPhone" : "Mac");
 
   function run(): Promise<void> {
-    if (!state.key) return Promise.resolve();
+    if (!state.key && !store.items.some((i) => i.share)) return Promise.resolve();
     if (running) { again = true; return running; }
-    setStatus("syncing");
+    if (state.key) setStatus("syncing");
     running = (async () => {
       try {
-        do { again = false; await syncOnce(); } while (again);
-        setStatus("ok");
+        do {
+          again = false;
+          if (state.key) await syncOnce();
+          await syncShares();
+        } while (again);
+        if (state.key) setStatus("ok");
       } catch (err) {
         if (!state.key) return;
         const e = err as SyncError;
@@ -192,8 +233,7 @@ const Sync = (() => {
     },
 
     create() {
-      const bytes = crypto.getRandomValues(new Uint8Array(24));
-      return connect([...bytes].map((b) => KEY_ALPHABET[b % KEY_ALPHABET.length]).join(""));
+      return connect(randomKey());
     },
 
     async join(input: string) {
@@ -213,5 +253,15 @@ const Sync = (() => {
     },
 
     now: run,
+
+    newKey: randomKey,
+
+    async fetchShared(input: string) {
+      const key = normalize(input);
+      if (key.length < 24) throw new Error("Länken är ofullständig. Kopiera hela länken.");
+      const item = await newestShared(key);
+      if (!item) throw new Error("Hittade ingen delad uppgift. Den kan ha slutat delas.");
+      return { key, item };
+    },
   };
 })();
