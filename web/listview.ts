@@ -70,7 +70,7 @@ function renameList(list: TodoList) {
 
 let noteOpen = false;
 
-function openNotePanel(heading: string, get: () => string, set: (text: string) => void) {
+function openNotePanel(heading: string, get: () => string, set: (text: string) => void, onClosed = () => {}) {
   if (noteOpen) return;
   noteOpen = true;
   let box: HTMLTextAreaElement;
@@ -92,11 +92,15 @@ function openNotePanel(heading: string, get: () => string, set: (text: string) =
     buttons.prepend(clear);
     sheet.append(el("div", "sheet-heading", heading), box, buttons);
     requestAnimationFrame(() => box.focus());
-  }, () => { save(); noteOpen = false; });
+  }, () => { save(); noteOpen = false; onClosed(); });
 }
 
+const panelClosedAt: Record<string, number> = {};
+const justClosed = (kind: string) => Date.now() - (panelClosedAt[kind] ?? 0) < 500;
+
 function openNote() {
-  openNotePanel("Anteckningar", () => store.note.text, (text) => store.setNote(text));
+  if (justClosed("note")) return;
+  openNotePanel("Anteckningar", () => store.note.text, (text) => store.setNote(text), () => { panelClosedAt.note = Date.now(); });
 }
 
 function openTaskNote(id: string) {

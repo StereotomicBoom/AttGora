@@ -28,7 +28,7 @@ function paintStroke(ctx: CanvasRenderingContext2D, s: Stroke) {
   ctx.stroke();
 }
 
-function openDrawingPanel(heading: string, get: () => Stroke[], set: (strokes: Stroke[]) => void) {
+function openDrawingPanel(heading: string, get: () => Stroke[], set: (strokes: Stroke[]) => void, onClosed = () => {}) {
   if (drawOpen) return;
   drawOpen = true;
   let strokes = [...get()];
@@ -167,11 +167,13 @@ function openDrawingPanel(heading: string, get: () => Stroke[], set: (strokes: S
     observer?.disconnect();
     document.removeEventListener("keydown", onKey);
     drawOpen = false;
+    onClosed();
   });
 }
 
 function openDrawing() {
-  openDrawingPanel("Ritblock", () => store.drawing.strokes, (strokes) => store.setDrawing(strokes));
+  if (justClosed("drawing")) return;
+  openDrawingPanel("Ritblock", () => store.drawing.strokes, (strokes) => store.setDrawing(strokes), () => { panelClosedAt.drawing = Date.now(); });
 }
 
 function openTaskDrawing(id: string) {
