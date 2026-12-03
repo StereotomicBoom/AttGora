@@ -288,11 +288,44 @@ function startPress(e: PointerEvent, wrap: HTMLDivElement, item: TodoItem) {
     window.removeEventListener("pointerup", cancel);
     window.removeEventListener("pointercancel", cancel);
   };
-  const early = (m: PointerEvent) => { if (Math.hypot(m.clientX - startX, m.clientY - startY) > 6) cancel(); };
+  const early = (m: PointerEvent) => {
+    const dx = m.clientX - startX, dy = m.clientY - startY;
+    if (Math.hypot(dx, dy) <= 6) return;
+    cancel();
+    if (platform === "ios" && dx < 0 && Math.abs(dx) > Math.abs(dy)) beginSwipe(wrap, startX, item);
+  };
   const timer = window.setTimeout(() => { cancel(); beginDrag(wrap, startY, item); }, 350);
   window.addEventListener("pointermove", early);
   window.addEventListener("pointerup", cancel);
   window.addEventListener("pointercancel", cancel);
+}
+
+function beginSwipe(wrap: HTMLDivElement, startX: number, item: TodoItem) {
+  const row = wrap.querySelector<HTMLDivElement>(".row")!;
+  const width = wrap.getBoundingClientRect().width;
+  let dx = 0;
+  wrap.classList.add("swiping");
+  const move = (m: PointerEvent) => {
+    dx = Math.min(0, m.clientX - startX);
+    row.style.transform = `translateX(${dx}px)`;
+  };
+  const up = (e: PointerEvent) => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", up);
+    suppressClickUntil = Date.now() + 300;
+    row.style.transition = "transform 0.15s ease-out";
+    if (e.type === "pointerup" && -dx > width / 2) {
+      row.style.transform = `translateX(${-width}px)`;
+      setTimeout(() => store.delete(item.id), 150);
+      return;
+    }
+    row.style.transform = "";
+    setTimeout(() => { wrap.classList.remove("swiping"); row.style.transition = ""; }, 150);
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
 }
 
 function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {

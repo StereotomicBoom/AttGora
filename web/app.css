@@ -187,6 +187,19 @@ main { flex: 1; overflow-y: auto; position: relative; padding: 0 4px; background
 }
 .row.in-progress::before { background: var(--in-progress); }
 .item { z-index: 0; isolation: isolate; }
+[data-platform="ios"] .item { touch-action: pan-y; }
+.item.swiping { background: #e5484d; }
+.item.swiping::after {
+  content: "Ta bort";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: -1;
+  color: #fff;
+  font-weight: 600;
+}
+.item.swiping .row { background: var(--paper); z-index: 0; }
 
 .num {
   min-width: calc(28px * var(--s));
