@@ -1,6 +1,7 @@
 let lastDeletedList: { list: TodoList; items: TodoItem[] } | null = null;
 
 function openListMenu() {
+  if (justClosed("lists")) return;
   openPanel("list-menu", (sheet, close) => {
     const paint = () => {
       const current = store.currentList;
@@ -34,7 +35,7 @@ function openListMenu() {
       sheet.replaceChildren(...rows, el("div", "list-gap"), add, rename, split);
     };
     paint();
-  });
+  }, () => { panelClosedAt.lists = Date.now(); });
 }
 
 function removeList(list: TodoList, x: number, y: number) {
