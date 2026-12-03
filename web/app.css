@@ -136,8 +136,6 @@ header { padding: 16px 16px 8px; flex: none; }
 .btn.default { background: var(--accent); color: #fff; border-color: transparent; }
 .btn.default:active { filter: brightness(0.9); background: var(--accent); }
 .btn.destructive { color: var(--destructive); }
-#add { flex: none; height: calc(var(--button-h) + 4px); padding: 0 10px; white-space: nowrap; }
-[data-platform="mac"] #add { display: none; }
 .btn.icon { width: 28px; height: 24px; padding: 0; display: inline-grid; place-items: center; }
 .btn.icon svg { width: 13px; height: 13px; }
 #theme, #new-list, #lists, #note, #drawing { flex: none; height: calc(var(--button-h) + 4px); width: calc(var(--button-h) + 10px); }

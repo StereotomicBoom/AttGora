@@ -35,7 +35,6 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text?: stri
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const newInput = $<HTMLTextAreaElement>("new-title");
-const addButton = $<HTMLButtonElement>("add");
 const list = $<HTMLDivElement>("list");
 const empty = $<HTMLDivElement>("empty");
 const remaining = $<HTMLSpanElement>("remaining");
@@ -93,7 +92,6 @@ function render() {
   listName.textContent = store.currentList.name;
   noteButton.classList.toggle("on", !!store.note.text.trim());
   drawingButton.classList.toggle("on", store.drawing.strokes.length > 0);
-  addButton.disabled = !newInput.value.trim();
   smaller.disabled = scale <= 0.7;
   bigger.disabled = scale >= 2.0;
 }
@@ -410,7 +408,7 @@ window.todo = {
   },
 };
 
-newInput.addEventListener("input", () => { addButton.disabled = !newInput.value.trim(); fitNewInput(); });
+newInput.addEventListener("input", fitNewInput);
 newInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); add(); }
 });
@@ -422,7 +420,6 @@ newInput.addEventListener("blur", () => {
   add();
 });
 window.addEventListener("resize", fitNewInput);
-addButton.addEventListener("click", add);
 smaller.addEventListener("click", () => setScale(scale - 0.1));
 bigger.addEventListener("click", () => setScale(scale + 0.1));
 clearDone.addEventListener("click", () => store.clearCompleted());
