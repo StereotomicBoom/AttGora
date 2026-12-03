@@ -27,8 +27,40 @@ function sharedKeys(ids: string[]) {
 const shareTitle = (ids: string[]) => (ids.length === 1 ? `”${store.get(ids[0])?.title ?? ""}”` : `${ids.length} uppgifter`);
 
 function shareTask(id: string) {
-  showSharePanel([id]);
+  if (selecting) { if (!selecting.has(id)) toggleSelected(id); return; }
+  if (platform === "mac") startDockedSharing(id);
+  else showSharePanel([id]);
 }
+
+function startDockedSharing(id: string) {
+  selecting = new Set([id]);
+  selectBar = el("div", "select-bar share-dock");
+  const heading = el("span", "select-count");
+  const field = el("input", "sheet-field sheet-key");
+  field.readOnly = true;
+  field.placeholder = "Klicka på fler uppgifter för att dela dem tillsammans";
+  const message = el("span", "sheet-message");
+  const linkFor = () => {
+    const keys = sharedKeys([...selecting!].filter((i) => store.get(i)));
+    field.value = keys.length ? shareLink(keys) : "";
+    return field.value;
+  };
+  const buttons: [string, string, () => void][] = [["Klar", "", stopSelecting]];
+  if (navigator.share) buttons.push(["Dela…", "", () => { const url = linkFor(); if (url) navigator.share({ url }).catch(() => {}); }]);
+  buttons.push(["Kopiera länk", "default", () => {
+    if (!linkFor()) return;
+    message.textContent = copyField(field) ? "Länken är kopierad." : "Markera länken och kopiera den.";
+  }]);
+  const row = panelButtons(...buttons);
+  selectBar.append(heading, field, message, row);
+  selectBar.addEventListener("pointerdown", (e) => e.stopPropagation());
+  onSelectionChange = () => { field.value = ""; message.textContent = ""; };
+  document.body.append(selectBar);
+  document.body.classList.add("is-selecting");
+  paintSelection();
+}
+
+let onSelectionChange = () => {};
 
 function showSharePanel(ids: string[]) {
   const keys = sharedKeys(ids);
@@ -78,19 +110,24 @@ function toggleSelected(id: string) {
   if (!selecting) return;
   if (selecting.has(id)) selecting.delete(id);
   else selecting.add(id);
+  onSelectionChange();
   paintSelection();
 }
 
 function paintSelection() {
   if (!selecting || !selectBar) return;
   const n = selecting.size;
-  selectBar.querySelector(".select-count")!.textContent = n === 1 ? "1 vald" : `${n} valda`;
+  const docked = selectBar.classList.contains("share-dock");
+  selectBar.querySelector(".select-count")!.textContent = docked
+    ? (n === 1 ? "Dela 1 uppgift" : `Dela ${n} uppgifter`)
+    : (n === 1 ? "1 vald" : `${n} valda`);
   selectBar.querySelector<HTMLButtonElement>(".default")!.disabled = n === 0;
   render();
 }
 
 function stopSelecting() {
   selecting = null;
+  onSelectionChange = () => {};
   selectBar?.remove();
   selectBar = null;
   document.body.classList.remove("is-selecting");

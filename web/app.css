@@ -217,6 +217,11 @@ main { flex: 1; overflow-y: auto; position: relative; padding: 0 4px; background
   border-top: 1px solid var(--rule);
 }
 .select-count { font-weight: 600; }
+.share-dock { flex-wrap: wrap; }
+.share-dock .sheet-key { flex: 1 1 260px; margin: 0; }
+.share-dock .sheet-message { flex-basis: 100%; order: 3; }
+.share-dock .sheet-message:empty { display: none; }
+.share-dock .sheet-buttons { margin: 0; }
 
 .num {
   min-width: calc(28px * var(--s));

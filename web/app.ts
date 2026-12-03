@@ -153,7 +153,7 @@ function renderRow(item: TodoItem, number: number) {
       if (e.detail === 1 && !item.done) timer = window.setTimeout(() => store.update(item.id, { inProgress: !item.inProgress }), 280);
     });
     target.addEventListener("dblclick", (e) => {
-      if (editingId === item.id) return;
+      if (editingId === item.id || selecting) return;
       clearTimeout(timer);
       if ((e.target as HTMLElement).classList.contains("title-text")) startEditing(item.id);
       else store.moveToTop(item.id);
