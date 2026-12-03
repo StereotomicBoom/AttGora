@@ -44,6 +44,7 @@ class Store {
         ...(Array.isArray(r.drawing) && r.drawing.length ? { drawing: r.drawing } : {}),
         ...(typeof r.share === "string" && r.share ? { share: r.share } : {}),
         ...(typeof r.sharedModified === "number" ? { sharedModified: r.sharedModified } : {}),
+        ...(Array.isArray(r.sentTo) && r.sentTo.length ? { sentTo: r.sentTo } : {}),
       }));
       this.items = [...items.filter((i) => !i.done), ...items.filter((i) => i.done)];
     } catch {
@@ -253,10 +254,6 @@ class Store {
     this.set(this.items.filter((i) => i.id !== id));
   }
 
-  startSharing(id: string, key: string) {
-    this.update(id, { share: key, sharedModified: nowRef() });
-  }
-
   applyShared(remote: SharedItem) {
     const local = this.get(remote.id);
     if (!local) return;
@@ -267,23 +264,6 @@ class Store {
       ...(remote.drawing?.length ? { drawing: remote.drawing } : {}),
     };
     this.set(this.items.map((i) => (i.id === remote.id ? merged : i)));
-  }
-
-  addShared(remote: SharedItem, key: string, list: string) {
-    if (this.get(remote.id)) {
-      this.update(remote.id, { share: key });
-      this.selectList(this.listOf(this.get(remote.id)!));
-      return;
-    }
-    const item: TodoItem = {
-      id: remote.id, title: remote.title, done: remote.done, inProgress: remote.inProgress,
-      created: nowRef(), priority: 0, list, share: key, sharedModified: remote.modified,
-      ...(remote.note ? { note: remote.note } : {}),
-      ...(remote.drawing?.length ? { drawing: remote.drawing } : {}),
-    };
-    this.current = list;
-    this.saveMeta();
-    this.set(this.placed(this.items, item));
   }
 
   clearCompleted() {

@@ -202,26 +202,41 @@ main { flex: 1; overflow-y: auto; position: relative; padding: 0 4px; background
 .item.swipe-share::after { content: "Dela"; left: 16px; }
 .item.swiping .row { background: var(--paper); z-index: 0; }
 .item.selected .row::before { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.select-bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
+.share-picker {
+  flex: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: var(--paper);
+  flex-direction: column;
+  height: 40vh;
+  padding: 8px 16px calc(4px + env(safe-area-inset-bottom));
+  background: var(--popover);
   border-top: 1px solid var(--rule);
+  box-shadow: 0 -6px 20px var(--shadow);
+  font-size: 15px;
 }
+body.is-selecting > footer, body.is-selecting > main + .rule { display: none; }
+.share-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .select-count { font-weight: 600; }
-.share-dock { flex-wrap: wrap; }
-.share-dock .sheet-key { flex: 1 1 260px; margin: 0; }
-.share-dock .sheet-message { flex-basis: 100%; order: 3; }
-.share-dock .sheet-message:empty { display: none; }
-.share-dock .sheet-buttons { margin: 0; }
+.contact-frequent { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.contact-frequent:empty { display: none; }
+.contact-frequent .contact { color: var(--accent); font-weight: 600; text-align: center; padding: 6px 4px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.share-picker .sheet-field { margin-bottom: 4px; padding: 6px 8px; }
+.share-picker .sheet-message { min-height: 0; margin-bottom: 4px; }
+.share-picker .sheet-message:empty { display: none; }
+.contact-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; }
+.share-picker.empty .contact-list, .share-picker.empty .contact-frequent { opacity: 0.4; pointer-events: none; }
+.contact {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contact:hover, .contact:active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 
 .num {
   min-width: calc(28px * var(--s));
@@ -274,7 +289,7 @@ main { flex: 1; overflow-y: auto; position: relative; padding: 0 4px; background
 .task-note { width: calc(20px * var(--s)); justify-content: center; color: var(--icon); }
 .task-note svg { width: calc(16px * var(--s)); height: calc(16px * var(--s)); }
 .task-note.on { color: var(--accent); }
-.shared-mark { display: inline-flex; margin-left: 6px; color: var(--accent); vertical-align: middle; }
+.shared-mark { display: inline-flex; margin-left: 6px; padding: 2px; border: 0; background: none; color: var(--accent); vertical-align: middle; cursor: pointer; }
 .shared-mark svg { width: calc(14px * var(--s)); height: calc(14px * var(--s)); }
 
 .row.done .star, .row.done .alarm, .row.done .task-note:not(.on) { opacity: 0.4; }
@@ -542,3 +557,4 @@ footer {
 
 .row .star, .row .gear, .row .title-area { margin-left: 4px; }
 .wheel-hole { fill: none; stroke: var(--wheel-line); stroke-width: 1.5; pointer-events: none; }
+:root[data-platform="ios"] .share-picker .sheet-field { padding: 7px 10px; }

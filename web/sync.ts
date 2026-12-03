@@ -130,7 +130,7 @@ const Sync = (() => {
 
   const pushedShares = new Map<string, string>();
 
-  async function newestShared(key: string, except = "") {
+  async function newestShared(key: string, except: string) {
     const rows: { data: string }[] = await request(`/snapshots?except=${except}`, key);
     let best: SharedItem | null = null;
     for (const row of rows) {
@@ -254,14 +254,5 @@ const Sync = (() => {
 
     now: run,
 
-    newKey: randomKey,
-
-    async fetchShared(input: string) {
-      const key = normalize(input);
-      if (key.length < 24) throw new Error("Länken är ofullständig. Kopiera hela länken.");
-      const item = await newestShared(key);
-      if (!item) throw new Error("Hittade ingen delad uppgift. Den kan ha slutat delas.");
-      return { key, item };
-    },
   };
 })();

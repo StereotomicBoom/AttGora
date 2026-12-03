@@ -66,7 +66,7 @@ command -v npm >/dev/null || { echo "Node.js saknas. Installera det från https:
 [ -d "$PROJECT/node_modules" ] || (cd "$PROJECT" && npm install --no-audit --no-fund)
 (cd "$PROJECT" && npm run -s build)
 for arch in arm64 x86_64; do
-  swiftc -O -target "$arch-apple-macos14.0" -o "$BUILD/$EXEC-$arch" "$PROJECT/mac/src/main.swift" -framework Cocoa -framework WebKit
+  swiftc -O -target "$arch-apple-macos14.0" -o "$BUILD/$EXEC-$arch" "$PROJECT/mac/src/main.swift" -framework Cocoa -framework WebKit -framework Contacts
 done
 lipo -create -output "$BUILD/$EXEC" "$BUILD/$EXEC-arm64" "$BUILD/$EXEC-x86_64"
 
@@ -110,6 +110,8 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSContactsUsageDescription</key><string>AttGöra visar dina kontakter så att du kan skicka uppgifter till dem.</string>
+  <key>NSAppleEventsUsageDescription</key><string>AttGöra skickar uppgifter som meddelanden via Meddelanden.</string>
   $ENV_PLIST
 </dict>
 </plist>

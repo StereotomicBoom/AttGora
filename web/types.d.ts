@@ -27,6 +27,7 @@ interface TodoItem {
   drawing?: Stroke[];
   share?: string;
   sharedModified?: number;
+  sentTo?: { name: string; at: number }[];
 }
 
 interface SharedItem {

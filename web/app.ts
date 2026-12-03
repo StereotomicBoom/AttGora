@@ -136,10 +136,11 @@ function renderRow(item: TodoItem, number: number) {
     const text = el("span", "title-text", item.title);
     text.title = item.done ? "" : "Klicka: pågår av/på · Håll in och dra: flytta · Dubbelklicka: ändra text";
     area.append(text);
-    if (item.share) {
-      const mark = el("span", "shared-mark");
+    if (item.sentTo?.length) {
+      const mark = el("button", "shared-mark");
       mark.innerHTML = icons.link;
-      mark.title = "Delad";
+      mark.title = "Visa vem uppgiften är delad med";
+      mark.addEventListener("click", (e) => { e.stopPropagation(); showSentTo(item); });
       area.append(mark);
     }
   }
@@ -249,7 +250,7 @@ async function openRowMenu(item: TodoItem) {
         { id: "p0", title: "Ingen", checked: !item.priority },
         { id: "p2", title: "Medel", checked: !!item.priority },
       ] },
-      { id: "share", title: item.share ? "Delningslänk…" : "Dela…" },
+      { id: "share", title: "Dela…" },
       { id: "save", title: "Spara som…" },
       ...(platform === "ios" ? [] : [{ separator: true }, { id: "delete", title: "Ta bort" }]),
     ] satisfies MenuEntry[],
@@ -528,10 +529,6 @@ setInterval(() => { if (!editingId && !dragging && !closeAlarm) render(); }, 30_
   await Sync.load();
   Sync.onStatus(paintSync);
   paintSync();
-  if (isWeb) {
-    receiveSharedFromAddress();
-    window.addEventListener("hashchange", receiveSharedFromAddress);
-  }
   if (platform === "mac") checkForUpdates(false);
   if (platform === "ios" && !isWeb) {
     clearPastAlarms();

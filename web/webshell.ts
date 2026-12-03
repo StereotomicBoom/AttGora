@@ -148,6 +148,7 @@ async function webNative(cmd: string, args: Record<string, any>): Promise<any> {
     case "dialog": return webDialog(args.title ?? "", args.text ?? "", args.buttons ?? ["OK"]);
     case "menu": return webMenu(args.items ?? []);
     case "saveFile": return webSaveFile(args.name ?? "Uppgift.txt", args.text ?? "");
+    case "sms": location.href = `sms:${args.to ?? ""}?&body=${encodeURIComponent(args.text ?? "")}`; return "opened";
     case "ready":
       setInterval(checkWebAlarms, 5000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) checkWebAlarms(); });

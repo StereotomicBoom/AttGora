@@ -1,4 +1,5 @@
 import Cocoa
+import Contacts
 import UniformTypeIdentifiers
 import WebKit
 
@@ -51,11 +52,173 @@ final class MenuPicker: NSObject {
     }
 }
 
+final class PickerPanel: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
+    let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 440),
+                        styleMask: [.titled, .closable, .resizable, .utilityWindow], backing: .buffered, defer: false)
+    private let heading = NSTextField(labelWithString: "")
+    private let message = NSTextField(wrappingLabelWithString: "")
+    private let frequent = NSStackView()
+    private let search = NSSearchField()
+    private let table = NSTableView()
+    private var contacts: [(name: String, phone: String, uses: Int)] = []
+    private var shown: [(name: String, phone: String)] = []
+    private var top: [(name: String, phone: String)] = []
+    private var quiet = false
+    var onPick: (String, String) -> Void = { _, _ in }
+    var onClose: () -> Void = {}
+
+    override init() {
+        super.init()
+        panel.title = "Dela"
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.isReleasedWhenClosed = false
+        panel.minSize = NSSize(width: 220, height: 260)
+        panel.delegate = self
+        heading.font = .boldSystemFont(ofSize: 13)
+        message.textColor = .systemRed
+        message.font = .systemFont(ofSize: 12)
+        message.isHidden = true
+        frequent.orientation = .vertical
+        frequent.alignment = .leading
+        frequent.spacing = 2
+        search.placeholderString = "Sök kontakt eller skriv nummer"
+        search.font = .systemFont(ofSize: 19.5)
+        search.controlSize = .large
+        search.delegate = self
+        let column = NSTableColumn(identifier: .init("name"))
+        column.resizingMask = .autoresizingMask
+        table.addTableColumn(column)
+        table.headerView = nil
+        table.style = .plain
+        table.rowHeight = 20
+        table.intercellSpacing = NSSize(width: 0, height: 0)
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.action = #selector(rowClicked)
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        let stack = NSStackView(views: [heading, frequent, search, message, scroll])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 12, right: 12)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let content = NSView()
+        content.addSubview(stack)
+        panel.contentView = content
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: content.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            search.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -24),
+            search.heightAnchor.constraint(equalToConstant: 33),
+            message.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -24),
+            scroll.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -24),
+        ])
+        scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
+    }
+
+    func open(heading text: String, beside main: NSWindow) {
+        heading.stringValue = text
+        search.stringValue = ""
+        showMessage("")
+        if !panel.isVisible && !panel.setFrameUsingName("SharePicker") {
+            panel.setFrameTopLeftPoint(NSPoint(x: main.frame.maxX + 8, y: main.frame.maxY))
+        }
+        panel.setFrameAutosaveName("SharePicker")
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(search)
+        fetchContacts { [weak self] found in
+            guard let self else { return }
+            guard let found else { return self.showMessage("AttGöra får inte läsa kontakterna. Tillåt det i Systeminställningar, eller skriv ett nummer.") }
+            self.contacts = found.map { ($0["name"] as? String ?? "", $0["phone"] as? String ?? "", $0["uses"] as? Int ?? 0) }
+            self.paint()
+        }
+        paint()
+    }
+
+    func setHeading(_ text: String) { heading.stringValue = text }
+
+    func showMessage(_ text: String) {
+        message.stringValue = text
+        message.isHidden = text.isEmpty
+    }
+
+    func close() {
+        quiet = true
+        panel.close()
+        quiet = false
+    }
+
+    func windowWillClose(_ notification: Notification) { if !quiet { onClose() } }
+
+    private func paint() {
+        top = contacts.filter { $0.uses > 0 }.sorted { $0.uses > $1.uses }.prefix(3).map { ($0.name, $0.phone) }
+        frequent.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (n, c) in top.enumerated() {
+            let b = NSButton(title: c.name, target: self, action: #selector(frequentClicked(_:)))
+            b.isBordered = false
+            b.font = .systemFont(ofSize: 13, weight: .semibold)
+            b.contentTintColor = .controlAccentColor
+            b.tag = n
+            frequent.addArrangedSubview(b)
+        }
+        frequent.isHidden = top.isEmpty
+        let q = search.stringValue.trimmingCharacters(in: .whitespaces)
+        let ql = q.lowercased(), qd = phoneDigits(q)
+        shown = []
+        if q.range(of: #"^\+?[\d\s\-()]{5,}$"#, options: .regularExpression) != nil { shown.append(("Skicka till \(q)", qd)) }
+        shown += contacts.filter { ql.isEmpty || $0.name.lowercased().contains(ql) || (qd.count > 2 && phoneDigits($0.phone).contains(qd)) }
+            .map { ($0.name.isEmpty ? $0.phone : $0.name, $0.phone) }
+        table.reloadData()
+    }
+
+    func controlTextDidChange(_ obj: Notification) { paint() }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        if selector == #selector(NSResponder.insertNewline(_:)), let first = shown.first { onPick(first.phone, first.name); return true }
+        if selector == #selector(NSResponder.cancelOperation(_:)) { panel.performClose(nil); return true }
+        return false
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { shown.count }
+
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let label = NSTextField(labelWithString: shown[row].name)
+        label.font = .systemFont(ofSize: 13)
+        label.lineBreakMode = .byTruncatingTail
+        return label
+    }
+
+    @objc private func rowClicked() {
+        guard table.clickedRow >= 0 else { return }
+        let c = shown[table.clickedRow]
+        onPick(c.phone, c.name)
+    }
+
+    @objc private func frequentClicked(_ sender: NSButton) {
+        let c = top[sender.tag]
+        onPick(c.phone, c.name)
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     var window: NSWindow!
     var webView: WKWebView!
     var items: [[String: Any]] = []
     var alarmShowing = false
+    lazy var picker: PickerPanel = {
+        let p = PickerPanel()
+        p.onPick = { [weak self] phone, name in self?.webView.evaluateJavaScript("pickerChose(\(self!.jsString(phone)), \(self!.jsString(name)))") }
+        p.onClose = { [weak self] in self?.webView.evaluateJavaScript("stopSelecting(true)") }
+        return p
+    }()
 
     var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
@@ -164,9 +327,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
             } catch {
                 replyHandler(nil, error.localizedDescription)
             }
+        case "contacts":
+            fetchContacts { replyHandler($0, $0 == nil ? "denied" : nil) }
+        case "pickerOpen":
+            picker.open(heading: body["heading"] as? String ?? "", beside: window)
+            replyHandler(true, nil)
+        case "pickerHeading":
+            picker.setHeading(body["heading"] as? String ?? "")
+            replyHandler(true, nil)
+        case "pickerMessage":
+            picker.showMessage(body["text"] as? String ?? "")
+            replyHandler(true, nil)
+        case "pickerClose":
+            picker.close()
+            replyHandler(true, nil)
+        case "sms":
+            let (result, error) = sendMessage(to: body["to"] as? String ?? "", text: body["text"] as? String ?? "")
+            replyHandler(result, error)
         default:
             replyHandler(nil, "unknown command")
         }
+    }
+
+    private func sendMessage(to: String, text: String) -> (Any?, String?) {
+        guard !to.isEmpty else { return (nil, "Välj en mottagare.") }
+        func quoted(_ s: String) -> String {
+            s.components(separatedBy: "\n").map { "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+                .joined(separator: " & linefeed & ")
+        }
+        let source = """
+        tell application "Messages"
+            try
+                send \(quoted(text)) to participant \(quoted(to)) of (1st account whose service type = iMessage)
+            on error
+                send \(quoted(text)) to participant \(quoted(to)) of (1st account whose service type = SMS)
+            end try
+        end tell
+        """
+        var error: NSDictionary?
+        NSAppleScript(source: source)?.executeAndReturnError(&error)
+        guard let error else { countUse(to); return ("sent", nil) }
+        if error[NSAppleScript.errorNumber] as? Int == -1743 {
+            return (nil, "Tillåt AttGöra att styra Meddelanden i Systeminställningar → Integritet och säkerhet → Automation.")
+        }
+        return (nil, "Meddelanden kunde inte skicka: \(error[NSAppleScript.errorMessage] as? String ?? "okänt fel").")
     }
 
     private func checkAlarms() {
@@ -307,6 +511,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUI
         }
         NSApp.windowsMenu = win
         NSApp.mainMenu = main
+    }
+}
+
+func contactUses() -> [String: Int] { UserDefaults.standard.dictionary(forKey: "smsUses") as? [String: Int] ?? [:] }
+
+func phoneDigits(_ s: String) -> String { String(s.filter { $0.isNumber || $0 == "+" }) }
+
+func countUse(_ phone: String) {
+    var uses = contactUses()
+    uses[phoneDigits(phone), default: 0] += 1
+    UserDefaults.standard.set(uses, forKey: "smsUses")
+}
+
+func fetchContacts(_ done: @escaping ([[String: Any]]?) -> Void) {
+    let store = CNContactStore()
+    store.requestAccess(for: .contacts) { granted, _ in
+        guard granted else { return DispatchQueue.main.async { done(nil) } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactOrganizationNameKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+            let uses = contactUses()
+            var out: [[String: Any]] = []
+            try? store.enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { c, _ in
+                let phones = c.phoneNumbers.filter { $0.label?.lowercased().contains("fax") != true }
+                guard let pick = phones.first(where: { $0.label == CNLabelPhoneNumberMobile || $0.label == CNLabelPhoneNumberiPhone }) ?? phones.first else { return }
+                let name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                let phone = pick.value.stringValue
+                out.append(["name": name.isEmpty ? c.organizationName : name, "phone": phone, "uses": uses[phoneDigits(phone)] ?? 0])
+            }
+            out.sort { ($0["name"] as! String).localizedCaseInsensitiveCompare($1["name"] as! String) == .orderedAscending }
+            DispatchQueue.main.async { done(out) }
+        }
     }
 }
 

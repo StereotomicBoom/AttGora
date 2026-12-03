@@ -1,3 +1,5 @@
+import Contacts
+import MessageUI
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -12,6 +14,37 @@ let todosFile = dataDir.appendingPathComponent("todos.json")
 let syncFile = dataDir.appendingPathComponent("sync.json")
 let listsFile = dataDir.appendingPathComponent("lists.json")
 let webRoot = Bundle.main.resourceURL!.appendingPathComponent("web", isDirectory: true)
+
+func contactUses() -> [String: Int] { UserDefaults.standard.dictionary(forKey: "smsUses") as? [String: Int] ?? [:] }
+
+func phoneDigits(_ s: String) -> String { String(s.filter { $0.isNumber || $0 == "+" }) }
+
+func countUse(_ phone: String) {
+    var uses = contactUses()
+    uses[phoneDigits(phone), default: 0] += 1
+    UserDefaults.standard.set(uses, forKey: "smsUses")
+}
+
+func fetchContacts(_ done: @escaping ([[String: Any]]?) -> Void) {
+    let store = CNContactStore()
+    store.requestAccess(for: .contacts) { granted, _ in
+        guard granted else { return DispatchQueue.main.async { done(nil) } }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactOrganizationNameKey, CNContactPhoneNumbersKey] as [CNKeyDescriptor]
+            let uses = contactUses()
+            var out: [[String: Any]] = []
+            try? store.enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { c, _ in
+                let phones = c.phoneNumbers.filter { $0.label?.lowercased().contains("fax") != true }
+                guard let pick = phones.first(where: { $0.label == CNLabelPhoneNumberMobile || $0.label == CNLabelPhoneNumberiPhone }) ?? phones.first else { return }
+                let name = [c.givenName, c.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+                let phone = pick.value.stringValue
+                out.append(["name": name.isEmpty ? c.organizationName : name, "phone": phone, "uses": uses[phoneDigits(phone)] ?? 0])
+            }
+            out.sort { ($0["name"] as! String).localizedCaseInsensitiveCompare($1["name"] as! String) == .orderedAscending }
+            DispatchQueue.main.async { done(out) }
+        }
+    }
+}
 
 @main
 struct AttGoraApp: App {
@@ -68,12 +101,13 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
-final class WebController: UIViewController, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+final class WebController: UIViewController, WKScriptMessageHandlerWithReply, WKNavigationDelegate, MFMessageComposeViewControllerDelegate {
     private static weak var current: WebController?
     private static var pendingAlarms: [(String, Double?)] = []
 
     private var webView: WKWebView!
     private var ready = false
+    private var smsReply: ((Any?, String?) -> Void)?
 
     static func setAlarm(_ id: String, _ at: Double?) {
         if let c = current, c.ready { c.sendAlarm(id, at) } else { pendingAlarms.append((id, at)) }
@@ -207,9 +241,26 @@ final class WebController: UIViewController, WKScriptMessageHandlerWithReply, WK
             share.popoverPresentationController?.sourceView = view
             share.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
             present(share, animated: true)
+        case "contacts":
+            fetchContacts { replyHandler($0, $0 == nil ? "denied" : nil) }
+        case "sms":
+            guard MFMessageComposeViewController.canSendText() else { return replyHandler(nil, "Den här enheten kan inte skicka meddelanden.") }
+            let compose = MFMessageComposeViewController()
+            if let to = body["to"] as? String, !to.isEmpty { compose.recipients = [to] }
+            compose.body = body["text"] as? String
+            compose.messageComposeDelegate = self
+            smsReply = replyHandler
+            present(compose, animated: true)
         default:
             replyHandler(nil, "unknown command")
         }
+    }
+
+    func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
+        controller.dismiss(animated: true)
+        if result == .sent, let to = controller.recipients?.first { countUse(to) }
+        smsReply?(result == .sent ? "sent" : result == .cancelled ? "cancelled" : "failed", nil)
+        smsReply = nil
     }
 
     private func flatten(_ items: [[String: Any]], parent: String = "") -> [(String, String)] {
