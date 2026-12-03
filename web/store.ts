@@ -122,6 +122,16 @@ class Store {
     this.set(this.items.filter((i) => !gone.has(i.id)));
   }
 
+  restoreList(list: TodoList, items: TodoItem[]) {
+    delete this.deleted[list.id];
+    for (const i of items) delete this.deleted[i.id];
+    this.lists = [...this.lists.filter((l) => l.id !== list.id), { ...list, modified: nowRef() }];
+    this.ensureLists();
+    this.current = list.id;
+    this.saveMeta();
+    this.set([...this.items.filter((i) => !items.some((r) => r.id === i.id)), ...items]);
+  }
+
   setNote(text: string) {
     this.note = { text, modified: nowRef() };
     this.saveMeta();
