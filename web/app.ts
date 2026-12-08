@@ -5,6 +5,7 @@ let scale = 1;
 let editingId: string | null = null;
 let dragging = false;
 let suppressClickUntil = 0;
+const marked = new Set<string>();
 let platform: "mac" | "ios" = "mac";
 
 const icons = {
@@ -85,6 +86,7 @@ async function saveAsText(item: TodoItem) {
 
 function render() {
   const ids = visibleIds();
+  for (const id of marked) if (!ids.includes(id)) marked.delete(id);
   list.replaceChildren(...ids.map((id, n) => renderRow(store.get(id)!, n + 1)));
   empty.hidden = ids.length > 0;
   empty.textContent = "Inget att göra 🎉";
@@ -126,6 +128,7 @@ function renderRow(item: TodoItem, number: number) {
   const wrap = el("div", "item");
   wrap.dataset.id = item.id;
   wrap.classList.toggle("selected", !!selecting?.has(item.id));
+  wrap.classList.toggle("marked", marked.has(item.id));
   const row = el("div", "row");
   row.classList.toggle("done", item.done);
   row.classList.toggle("in-progress", item.inProgress);
@@ -326,6 +329,14 @@ function startPress(e: PointerEvent, wrap: HTMLDivElement, item: TodoItem) {
     }, { once: true });
     return;
   }
+  if (e.shiftKey) {
+    suppressClickUntil = Date.now() + 400;
+    if (marked.has(item.id)) marked.delete(item.id);
+    else marked.add(item.id);
+    render();
+    return;
+  }
+  if (marked.size) window.addEventListener("pointerup", () => { if (!dragging) clearMarks(); }, { once: true });
   const cancel = () => {
     clearTimeout(timer);
     window.removeEventListener("pointermove", early);
@@ -376,6 +387,12 @@ function beginSwipe(wrap: HTMLDivElement, startX: number, item: TodoItem, dir: -
   window.addEventListener("pointercancel", up);
 }
 
+function clearMarks() {
+  if (!marked.size) return;
+  marked.clear();
+  render();
+}
+
 function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
   dragging = true;
   const items = [...list.children] as HTMLDivElement[];
@@ -388,6 +405,8 @@ function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
   let target: HTMLButtonElement | null = null;
   let pointerX = 0;
   let ghost: HTMLDivElement | null = null;
+  const moving = marked.has(item.id) ? [...marked] : [item.id];
+  const movingRows = items.filter((i) => moving.includes(i.dataset.id!));
   wrap.classList.add("dragging");
   document.body.classList.add("is-dragging");
 
@@ -403,9 +422,9 @@ function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
     moved = Math.max(moved, Math.abs(dy));
     pointerX = m.clientX;
     const above = m.clientY < top;
-    wrap.classList.toggle("leaving", above);
+    for (const r of movingRows) r.classList.toggle("leaving", above);
     if (above && !ghost) {
-      ghost = el("div", "task-ghost", item.title);
+      ghost = el("div", "task-ghost", moving.length > 1 ? `${moving.length} uppgifter` : item.title);
       document.body.append(ghost);
     } else if (!above && ghost) {
       ghost.remove();
@@ -442,7 +461,10 @@ function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
     dragging = false;
     suppressClickUntil = Date.now() + 300;
     document.body.classList.remove("is-dragging");
-    if (e.type === "pointerup" && target) store.update(item.id, { list: target.dataset.list });
+    if (e.type === "pointerup" && target) {
+      for (const id of moving) marked.delete(id);
+      store.moveToList(moving, target.dataset.list!);
+    }
     else if (to !== from) store.move(visibleIds(), from, to);
     else render();
     if (platform === "ios" && moved < 8) openRowMenu(item);
@@ -592,3 +614,4 @@ setInterval(() => { if (!editingId && !dragging && !closeAlarm) render(); }, 30_
   }
   native("ready");
 })();
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && marked.size) clearMarks(); });

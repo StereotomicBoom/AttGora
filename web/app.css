@@ -233,6 +233,7 @@ main { flex: 1; overflow-y: auto; position: relative; padding: 0 4px; background
 .item.swipe-share::after { content: "Dela"; left: 16px; }
 .item.swiping .row { background: var(--paper); z-index: 0; }
 .item.selected .row::before { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.item.marked .row::before { background: color-mix(in srgb, #ff9500 28%, transparent); }
 .share-picker {
   flex: none;
   display: flex;

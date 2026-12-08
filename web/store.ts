@@ -255,6 +255,11 @@ class Store {
     this.set(this.items.map((i) => (visibleSet.has(i.id) ? this.get(reordered[n++])! : i)));
   }
 
+  moveToList(ids: string[], list: string) {
+    const moving = new Set(ids);
+    this.set(this.items.map((i) => (moving.has(i.id) ? { ...i, list } : i)));
+  }
+
   moveToTop(id: string) {
     const item = this.get(id);
     if (item) this.set(this.placed(this.items, item));
