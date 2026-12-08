@@ -48,7 +48,7 @@ const newListButton = $<HTMLButtonElement>("new-list");
 const listsButton = $<HTMLButtonElement>("lists");
 const noteButton = $<HTMLButtonElement>("note");
 const drawingButton = $<HTMLButtonElement>("drawing");
-const listName = $<HTMLButtonElement>("list-name");
+const listStrip = $<HTMLDivElement>("list-strip");
 
 function visibleIds() {
   return store.visible.map((i) => i.id);
@@ -90,11 +90,34 @@ function render() {
   empty.textContent = "Inget att göra 🎉";
   remaining.textContent = `${store.remaining} kvar`;
   clearDone.disabled = !store.visible.some((i) => i.done);
-  listName.textContent = store.currentList.name;
+  renderListStrip();
   noteButton.classList.toggle("on", !!store.note.text.trim());
   drawingButton.classList.toggle("on", store.drawing.strokes.length > 0);
   smaller.disabled = scale <= 0.7;
   bigger.disabled = scale >= 2.0;
+}
+
+function renderListStrip() {
+  const chips = store.lists.map((l) => {
+    const chip = el("button", "list-chip" + (l.id === store.current ? " current" : ""), l.name);
+    chip.dataset.list = l.id;
+    chip.addEventListener("click", () => {
+      if (l.id === store.current) openListMenu();
+      else store.selectList(l.id);
+    });
+    return chip;
+  });
+  listStrip.replaceChildren(...chips);
+  listStrip.querySelector(".current")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function chipAt(x: number, y: number) {
+  const r = listStrip.getBoundingClientRect();
+  if (y < r.top || y > r.bottom || x < r.left || x > r.right) return null;
+  return [...listStrip.querySelectorAll<HTMLButtonElement>(".list-chip")].find((c) => {
+    const b = c.getBoundingClientRect();
+    return x >= b.left && x <= b.right && c.dataset.list !== store.current;
+  }) ?? null;
 }
 
 function renderRow(item: TodoItem, number: number) {
@@ -357,18 +380,46 @@ function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
   const from = items.indexOf(wrap);
   const rects = items.map((i) => i.getBoundingClientRect());
   const height = rects[from].height;
+  const top = list.parentElement!.getBoundingClientRect().top;
   let to = from;
   let moved = 0;
+  let target: HTMLButtonElement | null = null;
+  let pointerX = 0;
+  let ghost: HTMLDivElement | null = null;
   wrap.classList.add("dragging");
   document.body.classList.add("is-dragging");
+
+  const scroller = window.setInterval(() => {
+    if (!ghost) return;
+    const r = listStrip.getBoundingClientRect();
+    if (pointerX < r.left + 40) listStrip.scrollLeft -= 8;
+    else if (pointerX > r.right - 40) listStrip.scrollLeft += 8;
+  }, 16);
 
   const move = (m: PointerEvent) => {
     const dy = m.clientY - startY;
     moved = Math.max(moved, Math.abs(dy));
-    wrap.style.transform = `translateY(${dy}px)`;
+    pointerX = m.clientX;
+    const above = m.clientY < top;
+    wrap.classList.toggle("leaving", above);
+    if (above && !ghost) {
+      ghost = el("div", "task-ghost", item.title);
+      document.body.append(ghost);
+    } else if (!above && ghost) {
+      ghost.remove();
+      ghost = null;
+    }
+    if (ghost) ghost.style.transform = `translate(${m.clientX}px, ${m.clientY}px)`;
+    const hit = above ? chipAt(m.clientX, m.clientY) : null;
+    if (hit !== target) {
+      target?.classList.remove("drop");
+      hit?.classList.add("drop");
+      target = hit;
+    }
+    wrap.style.transform = `translateY(${Math.max(dy, top - rects[from].top)}px)`;
     const center = rects[from].top + rects[from].height / 2 + dy;
     to = from;
-    items.forEach((_, n) => {
+    if (!above) items.forEach((_, n) => {
       const mid = rects[n].top + rects[n].height / 2;
       if (n > from && center > mid) to = n;
       if (n < from && center < mid && to === from) to = n;
@@ -379,14 +430,18 @@ function beginDrag(wrap: HTMLDivElement, startY: number, item: TodoItem) {
       other.style.transform = shift ? `translateY(${shift}px)` : "";
     });
   };
-  const up = () => {
+  const up = (e: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", up);
     window.removeEventListener("pointercancel", up);
+    clearInterval(scroller);
+    ghost?.remove();
+    target?.classList.remove("drop");
     dragging = false;
     suppressClickUntil = Date.now() + 300;
     document.body.classList.remove("is-dragging");
-    if (to !== from) store.move(visibleIds(), from, to);
+    if (e.type === "pointerup" && target) store.update(item.id, { list: target.dataset.list });
+    else if (to !== from) store.move(visibleIds(), from, to);
     else render();
     if (platform === "ios" && moved < 8) openRowMenu(item);
   };
@@ -500,7 +555,6 @@ noteButton.innerHTML = icons.pencil;
 drawingButton.innerHTML = icons.brush;
 newListButton.addEventListener("click", () => { store.addList(); if (platform === "mac") newInput.focus(); });
 listsButton.addEventListener("click", openListMenu);
-listName.addEventListener("click", openListMenu);
 noteButton.addEventListener("click", openNote);
 drawingButton.addEventListener("click", openDrawing);
 smaller.innerHTML = icons.minus;

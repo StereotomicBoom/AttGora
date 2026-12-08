@@ -141,18 +141,49 @@ header { padding: 16px 16px 8px; flex: none; }
 #theme, #new-list, #lists, #note, #drawing { flex: none; height: calc(var(--button-h) + 4px); width: calc(var(--button-h) + 10px); }
 #lists svg { width: 17px; height: 17px; }
 #note.on, #drawing.on { color: var(--accent); }
-#list-name {
+#list-strip {
   flex: 1;
   min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  padding: 2px 0;
+}
+#list-strip::-webkit-scrollbar { display: none; }
+.list-chip {
+  flex: none;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 0 10px;
+  height: calc(var(--button-h) + 4px);
+  border-radius: 6px;
+  border: 0.5px solid transparent;
+  background: none;
+  color: var(--muted);
+}
+.list-chip.current { font-weight: 600; color: inherit; }
+.list-chip.drop { background: var(--accent); color: #fff; }
+.item.leaving { opacity: 0.35; }
+.task-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+  pointer-events: none;
+  max-width: 220px;
+  margin: -14px 0 0 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--btn);
+  border: 0.5px solid var(--btn-edge);
+  box-shadow: 0 2px 12px var(--shadow);
+  font-size: 14px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 0 4px;
-  border: 0;
-  background: none;
 }
 
 
@@ -500,7 +531,7 @@ footer {
 :root[data-platform="ios"] .btn { font-size: 15px; padding: 6px 14px; }
 :root[data-platform="ios"] .btn.icon, :root[data-platform="ios"] #theme, :root[data-platform="ios"] #new-list, :root[data-platform="ios"] #lists, :root[data-platform="ios"] #note, :root[data-platform="ios"] #drawing { width: 40px; height: 34px; }
 :root[data-platform="ios"] .filter-row > #theme, :root[data-platform="ios"] .filter-row > #new-list, :root[data-platform="ios"] .filter-row > #lists, :root[data-platform="ios"] .filter-row > #note, :root[data-platform="ios"] .filter-row > #drawing { width: 34px; }
-:root[data-platform="ios"] #list-name { font-size: 16px; }
+:root[data-platform="ios"] .list-chip { font-size: 16px; }
 :root[data-platform="ios"] .row { gap: 5px; }
 :root[data-platform="ios"] .num { min-width: calc(22px * var(--s)); }
 :root[data-platform="ios"] .note-text { font-size: 16px; }
