@@ -101,10 +101,20 @@ function renderListStrip() {
   const chips = store.lists.map((l) => {
     const chip = el("button", "list-chip" + (l.id === store.current ? " current" : ""), l.name);
     chip.dataset.list = l.id;
-    chip.addEventListener("click", () => {
+    const open = () => {
       if (l.id === store.current) openListMenu();
       else store.selectList(l.id);
-    });
+    };
+    if (platform === "mac") {
+      let timer = 0;
+      chip.addEventListener("click", (e) => {
+        clearTimeout(timer);
+        if (e.detail < 2) timer = window.setTimeout(open, 250);
+      });
+      chip.addEventListener("dblclick", () => { clearTimeout(timer); renameList(l); });
+    } else {
+      chip.addEventListener("click", open);
+    }
     return chip;
   });
   listStrip.replaceChildren(...chips);
