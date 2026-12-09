@@ -215,7 +215,8 @@ const justClosed = (kind: string) => Date.now() - (panelClosedAt[kind] ?? 0) < 5
 
 function openNote() {
   if (justClosed("note")) return;
-  openNotePanel("Anteckningar", () => store.note.text, (text) => store.setNote(text), () => { panelClosedAt.note = Date.now(); });
+  const { id, name } = store.currentList;
+  openNotePanel(name, () => store.lists.find((l) => l.id === id)?.note ?? "", (text) => store.setListNote(id, text), () => { panelClosedAt.note = Date.now(); });
 }
 
 function openTaskNote(id: string) {

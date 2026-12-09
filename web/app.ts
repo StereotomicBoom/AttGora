@@ -93,8 +93,8 @@ function render() {
   remaining.textContent = `${store.remaining} kvar`;
   clearDone.disabled = !store.visible.some((i) => i.done);
   renderListStrip();
-  noteButton.classList.toggle("on", !!store.note.text.trim());
-  drawingButton.classList.toggle("on", store.drawing.strokes.length > 0);
+  noteButton.classList.toggle("on", !!store.currentList.note?.trim());
+  drawingButton.classList.toggle("on", !!store.currentList.drawing?.length);
   smaller.disabled = scale <= 0.7;
   bigger.disabled = scale >= 2.0;
 }
@@ -240,6 +240,7 @@ function openWheel(gear: HTMLElement, item: TodoItem) {
     path.addEventListener("mouseleave", () => { path.classList.remove("hot"); tag.classList.remove("hot"); });
     path.addEventListener("click", (e) => { e.stopPropagation(); close(); open(); });
   });
+  pie.append(...pie.querySelectorAll(".wheel-slice.on"));
   backdrop.addEventListener("pointerdown", (e) => e.stopPropagation());
   backdrop.addEventListener("click", close);
   backdrop.append(wheel);

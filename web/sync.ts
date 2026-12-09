@@ -8,8 +8,6 @@ interface Snapshot {
   deleted: Record<string, number>;
   orderModified: number;
   lists?: TodoList[];
-  note?: Note;
-  drawing?: Drawing;
 }
 
 interface SyncState {
@@ -59,7 +57,7 @@ const Sync = (() => {
     return out;
   }
 
-  const snapshot = (): Snapshot => ({ v: 1, items: store.items, deleted: store.deleted, orderModified: store.orderModified, lists: store.lists, note: store.note, drawing: store.drawing });
+  const snapshot = (): Snapshot => ({ v: 1, items: store.items, deleted: store.deleted, orderModified: store.orderModified, lists: store.lists });
 
   function newest<T extends { id: string; modified?: number }>(all: T[], deleted: Record<string, number>) {
     const found = new Map<string, T>();
@@ -77,10 +75,6 @@ const Sync = (() => {
 
     const items = newest([...local.items, ...(other.items ?? [])], deleted);
     const lists = [...newest([...(local.lists ?? []), ...(other.lists ?? [])], deleted).values()].sort((a, b) => a.created - b.created);
-    const localNote = local.note ?? { text: "", modified: 0 };
-    const note = (other.note?.modified ?? 0) > localNote.modified ? other.note! : localNote;
-    const localDrawing = local.drawing ?? { strokes: [], modified: 0 };
-    const drawing = (other.drawing?.modified ?? 0) > localDrawing.modified ? other.drawing! : localDrawing;
 
     const otherWins = (other.orderModified ?? 0) > local.orderModified;
     const [base, rest] = otherWins ? [other.items, local.items] : [local.items, other.items ?? []];
@@ -103,7 +97,7 @@ const Sync = (() => {
       order.splice(at, 0, item.id);
     });
 
-    return { v: 1, items: order.map((id) => items.get(id)!), deleted, orderModified: Math.max(local.orderModified, other.orderModified ?? 0), lists, note, drawing };
+    return { v: 1, items: order.map((id) => items.get(id)!), deleted, orderModified: Math.max(local.orderModified, other.orderModified ?? 0), lists };
   }
 
   async function syncOnce() {
@@ -117,7 +111,7 @@ const Sync = (() => {
     const before = JSON.stringify(snapshot());
     if (JSON.stringify(merged) !== before) {
       if (busy()) { schedule(3000); return; }
-      store.replace(merged.items, merged.deleted, merged.orderModified, merged.lists ?? [], merged.note ?? store.note, merged.drawing ?? store.drawing);
+      store.replace(merged.items, merged.deleted, merged.orderModified, merged.lists ?? []);
     }
     const data = JSON.stringify(snapshot());
     if (data !== state.pushed) {

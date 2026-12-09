@@ -45,22 +45,14 @@ interface TodoList {
   name: string;
   created: number;
   modified?: number;
-}
-
-interface Note {
-  text: string;
-  modified: number;
+  note?: string;
+  drawing?: Stroke[];
 }
 
 interface Stroke {
   c: string;
   w: number;
   p: number[];
-}
-
-interface Drawing {
-  strokes: Stroke[];
-  modified: number;
 }
 
 interface MenuEntry {

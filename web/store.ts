@@ -22,8 +22,6 @@ class Store {
   orderModified = 0;
   lists: TodoList[] = [];
   current = DEFAULT_LIST;
-  note: Note = { text: "", modified: 0 };
-  drawing: Drawing = { strokes: [], modified: 0 };
   onChange: () => void = () => {};
   onLocalChange: () => void = () => {};
 
@@ -54,8 +52,15 @@ class Store {
       const meta = JSON.parse(await native("loadLists"));
       this.lists = Array.isArray(meta.lists) ? meta.lists : [];
       this.current = meta.current ?? DEFAULT_LIST;
-      if (meta.note) this.note = meta.note;
-      if (meta.drawing) this.drawing = meta.drawing;
+      this.ensureLists();
+      const list = this.currentList;
+      const oldNote: string | undefined = meta.note?.text;
+      const oldDrawing: Stroke[] | undefined = meta.drawing?.strokes;
+      let moved = false;
+      if (oldNote && !list.note) { list.note = oldNote; moved = true; }
+      if (oldDrawing?.length && !list.drawing?.length) { list.drawing = oldDrawing; moved = true; }
+      if (moved) list.modified = nowRef();
+      if (meta.note || meta.drawing) this.saveMeta();
     } catch {}
     this.ensureLists();
   }
@@ -67,7 +72,7 @@ class Store {
   }
 
   private saveMeta() {
-    native("saveLists", { json: JSON.stringify({ lists: this.lists, current: this.current, note: this.note, drawing: this.drawing }) });
+    native("saveLists", { json: JSON.stringify({ lists: this.lists, current: this.current }) });
   }
 
   listOf(item: TodoItem) {
@@ -132,16 +137,24 @@ class Store {
     this.set([...this.items.filter((i) => !items.some((r) => r.id === i.id)), ...items]);
   }
 
-  setNote(text: string) {
-    this.note = { text, modified: nowRef() };
+  private updateList(id: string, change: Partial<TodoList>) {
+    this.lists = this.lists.map((l) => {
+      if (l.id !== id) return l;
+      const next: TodoList = { ...l, ...change, modified: nowRef() };
+      if (!next.note) delete next.note;
+      if (!next.drawing?.length) delete next.drawing;
+      return next;
+    });
     this.saveMeta();
     this.onLocalChange();
   }
 
-  setDrawing(strokes: Stroke[]) {
-    this.drawing = { strokes, modified: nowRef() };
-    this.saveMeta();
-    this.onLocalChange();
+  setListNote(id: string, note: string) {
+    this.updateList(id, { note });
+  }
+
+  setListDrawing(id: string, drawing: Stroke[]) {
+    this.updateList(id, { drawing });
   }
 
   private placed(items: TodoItem[], item: TodoItem, afterStarred = !item.priority) {
@@ -175,13 +188,11 @@ class Store {
     this.onLocalChange();
   }
 
-  replace(items: TodoItem[], deleted: Record<string, number>, orderModified: number, lists: TodoList[], note: Note, drawing: Drawing) {
+  replace(items: TodoItem[], deleted: Record<string, number>, orderModified: number, lists: TodoList[]) {
     this.items = this.arrange(items);
     this.deleted = deleted;
     this.orderModified = orderModified;
     this.lists = lists;
-    this.note = note;
-    this.drawing = drawing;
     this.ensureLists();
     this.saveMeta();
     native("save", { json: JSON.stringify(this.items) });

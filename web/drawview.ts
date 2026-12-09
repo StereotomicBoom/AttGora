@@ -173,7 +173,8 @@ function openDrawingPanel(heading: string, get: () => Stroke[], set: (strokes: S
 
 function openDrawing() {
   if (justClosed("drawing")) return;
-  openDrawingPanel("Ritblock", () => store.drawing.strokes, (strokes) => store.setDrawing(strokes), () => { panelClosedAt.drawing = Date.now(); });
+  const { id, name } = store.currentList;
+  openDrawingPanel(name, () => store.lists.find((l) => l.id === id)?.drawing ?? [], (strokes) => store.setListDrawing(id, strokes), () => { panelClosedAt.drawing = Date.now(); });
 }
 
 function openTaskDrawing(id: string) {
