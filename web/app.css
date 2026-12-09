@@ -583,7 +583,7 @@ footer {
   pointer-events: none;
 }
 .wheel-label svg { width: 40px; height: 40px; color: var(--wheel-fg); }
-.wheel-label.on svg { color: var(--accent); }
+.wheel-label.on, .wheel-label.on svg { color: var(--accent); }
 .wheel-label.hot, .wheel-label.hot svg { color: #fff; }
 .wheel-label.disabled { opacity: 0.35; }
 
